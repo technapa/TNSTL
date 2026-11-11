@@ -1,0 +1,45 @@
+# --- Secrets (ne jamais versionner) ---
+.env
+.env.*
+*.p8
+*.p12
+*.pfx
+*.pem
+*.key
+*.jks
+*.keystore
+AuthKey_*
+issued/
+*.snk
+
+# --- Dépendances et sorties de compilation (régénérables) ---
+node_modules/
+target/
+dist/
+build/
+bin/
+obj/
+publish/
+out/
+.venv/
+venv/
+__pycache__/
+*.pyc
+.gradle/
+.vs/
+*.user
+.idea/
+.DS_Store
+Thumbs.db
+*.log
+
+# --- Artefacts lourds / sauvegardes de publication (régénérables, publiés dans C:\App) ---
+artifacts/
+downloads/
+.build/
+.secrets/
+publication-backups/
+project-backups/
+*.gguf
+*.tmp
+*.trace

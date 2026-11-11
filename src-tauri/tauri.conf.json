@@ -1,0 +1,36 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "TNSTL",
+  "version": "1.0.0",
+  "identifier": "net.technapa.tnstl",
+  "build": {
+    "frontendDist": "../dist",
+    "devUrl": "http://localhost:5173"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "TNSTL — Bibliothèque 3D, Gravure Laser & CNC",
+        "width": 1480,
+        "height": 920,
+        "minWidth": 1020,
+        "minHeight": 660,
+        "dragDropEnabled": true
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' data: blob: tnstl: http://tnstl.localhost https://tnstl.localhost asset: http://asset.localhost; frame-src 'self' data: blob: tnstl: http://tnstl.localhost https://tnstl.localhost; object-src 'self' data: blob: tnstl: http://tnstl.localhost https://tnstl.localhost; style-src 'self' 'unsafe-inline'; connect-src 'self' ipc: http://ipc.localhost tnstl: http://tnstl.localhost https://tnstl.localhost"
+    }
+  },
+  "bundle": {
+    "active": false,
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico",
+      "icons/icon.png"
+    ]
+  }
+}
