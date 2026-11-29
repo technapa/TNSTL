@@ -971,6 +971,12 @@ input[type='range'] {
 }
 
 @media (max-width: 1240px) {
+  .brand-text {
+    display: none;
+  }
+}
+
+@media (max-width: 1100px) {
   .pill-btn:not(.icon-only) span {
     display: none;
   }
@@ -1093,4 +1099,42 @@ input[type='range'] {
 
 .btn-row > .btn-sm:not(.flex-1) {
   flex-shrink: 0;
+}
+
+.stage-header-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.stage-header .zoom-control {
+  height: 32px;
+  padding: 0 10px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+}
+
+.stage-header .segmented .seg-btn {
+  height: 26px;
+}
+
+.stage-header {
+  height: auto;
+  min-height: 44px;
+}
+
+.filter-select,
+.format-ext-select {
+  max-width: 220px;
+}
+
+@media (max-width: 1180px) {
+  .stage-header .zoom-control {
+    display: none;
+  }
 }

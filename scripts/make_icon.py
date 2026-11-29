@@ -34,7 +34,11 @@ def draw(size: int) -> Image.Image:
     # Arêtes découpées : plus épaisses aux petites tailles pour rester visibles
     w = (3.6 if size >= 64 else 4.6 if size >= 32 else 5.6) * u
     center = (cx, top + 2 * q)
-    d.line([(lx + w * 0.3, top + q), center, (rx - w * 0.3, top + q)], fill=TILE, width=round(w), joint="curve")
+    # prolongées au-delà des coins : la partie hors du cube est de la couleur de la tuile (pas d'encoche)
+    ext = 0.12
+    left_end = (lx + (lx - center[0]) * ext, top + q + (top + q - center[1]) * ext)
+    right_end = (rx + (rx - center[0]) * ext, top + q + (top + q - center[1]) * ext)
+    d.line([left_end, center, right_end], fill=TILE, width=round(w), joint="curve")
     d.line([center, (cx, bot)], fill=TILE, width=round(w))
     r = w / 2
     d.ellipse([center[0] - r, center[1] - r, center[0] + r, center[1] + r], fill=TILE)

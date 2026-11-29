@@ -376,7 +376,7 @@ function TNLogo({ size = 40 }: { size?: number }) {
       <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="17" fill="var(--accent)" stroke="var(--accent-edge)" strokeWidth="1.5" />
       <polygon points="32,5 55.4,18.5 55.4,45.5 32,59 8.6,45.5 8.6,18.5" fill="var(--accent-text)" />
       <polyline
-        points="9.2,18.8 32,32 54.8,18.8"
+        points="5.8,16.9 32,32 58.2,16.9"
         fill="none"
         stroke="var(--accent)"
         strokeWidth="3.6"
@@ -3118,23 +3118,6 @@ function App() {
           </button>
           <button
             type="button"
-            className={`banner-btn ${navView === 'folder_audit' ? 'active' : ''}`}
-            disabled={overview.folders.length === 0}
-            onClick={() => openFolderAuditView()}
-            title="Filtrer et supprimer les dossiers vides (0 fichier ou 0 STL/3MF) et repérer les archives .zip/.rar"
-          >
-            <Icon name="filter" size={14} />
-            <span>
-              Dossiers vides
-              {overview.empty_folders_strict_count > 0
-                ? ` (${overview.empty_folders_strict_count})`
-                : overview.empty_folders_no_model_count > 0
-                ? ` (${overview.empty_folders_no_model_count})`
-                : ''}
-            </span>
-          </button>
-          <button
-            type="button"
             className="banner-btn"
             disabled={!primaryItem && !currentFolderInfo}
             onClick={() => {
@@ -3464,35 +3447,6 @@ function App() {
               <option value="volume:desc">Volume 3D (décroissant)</option>
             </select>
 
-            <div className="segmented" title="Afficher les affiches ou forcer le rendu géométrique 3D / tracé 2D">
-              <button
-                type="button"
-                className={`seg-btn ${posterMode === 'auto' ? 'active' : ''}`}
-                onClick={() => setPosterMode('auto')}
-              >
-                Affiches
-              </button>
-              <button
-                type="button"
-                className={`seg-btn ${posterMode === '3d' ? 'active' : ''}`}
-                onClick={() => setPosterMode('3d')}
-              >
-                Tracé / 3D
-              </button>
-            </div>
-
-            <div className="zoom-control" title={`Taille des vignettes : ${cardSize} px`}>
-              <Icon name="grid" size={16} />
-              <input
-                type="range"
-                className="zoom-slider"
-                min={128}
-                max={280}
-                step={4}
-                value={cardSize}
-                onChange={(e) => setCardSize(Number(e.target.value))}
-              />
-            </div>
           </div>
 
           <div className="stage-header">
@@ -3552,6 +3506,35 @@ function App() {
             </div>
 
             <div className="stage-header-tools">
+              <div className="segmented" title="Afficher les affiches ou forcer le rendu géométrique 3D / tracé 2D">
+                <button
+                  type="button"
+                  className={`seg-btn ${posterMode === 'auto' ? 'active' : ''}`}
+                  onClick={() => setPosterMode('auto')}
+                >
+                  Affiches
+                </button>
+                <button
+                  type="button"
+                  className={`seg-btn ${posterMode === '3d' ? 'active' : ''}`}
+                  onClick={() => setPosterMode('3d')}
+                >
+                  Tracé / 3D
+                </button>
+              </div>
+
+              <div className="zoom-control" title={`Taille des vignettes : ${cardSize} px`}>
+                <Icon name="grid" size={16} />
+                <input
+                  type="range"
+                  className="zoom-slider"
+                  min={128}
+                  max={280}
+                  step={4}
+                  value={cardSize}
+                  onChange={(e) => setCardSize(Number(e.target.value))}
+                />
+              </div>
               {navView === 'folder' && currentFolderInfo && (
                 <button
                   type="button"

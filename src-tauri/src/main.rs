@@ -1812,6 +1812,7 @@ fn main() {
         .setup(|app| {
             // La fenêtre est créée masquée (tauri.conf.json) : on l'affiche une fois l'état restauré, sans saut visible.
             if let Some(win) = tauri::Manager::get_webview_window(app, "main") {
+                fit_window_on_screen(&win);
                 let _ = win.show();
                 let _ = win.set_focus();
             }
@@ -2064,4 +2065,34 @@ fn main() {
         ])
         .run(tauri::generate_context!())
         .expect("Erreur fatale lors du lancement de TNSTL");
+}
+
+/// Charte TN v2 : la fenêtre doit être entièrement visible à l'ouverture.
+/// Ramène la taille à la zone de travail de l'écran (barre des tâches exclue) et recentre si un bord dépasse
+/// (premier lancement 1480×920 sur un portable à 150 %, ou écran débranché depuis la dernière fermeture).
+fn fit_window_on_screen(win: &tauri::WebviewWindow) {
+    if win.is_maximized().unwrap_or(false) {
+        return;
+    }
+    let monitor = match win.current_monitor() {
+        Ok(Some(m)) => Some(m),
+        _ => win.primary_monitor().ok().flatten(),
+    };
+    let Some(monitor) = monitor else { return };
+    let area = monitor.work_area();
+    let (ax, ay) = (area.position.x, area.position.y);
+    let (aw, ah) = (area.size.width as i32, area.size.height as i32);
+    let (Ok(pos), Ok(size)) = (win.outer_position(), win.outer_size()) else { return };
+    let (mut w, mut h) = (size.width as i32, size.height as i32);
+    if w > aw || h > ah {
+        w = w.min(aw);
+        h = h.min(ah);
+        let _ = win.set_size(tauri::PhysicalSize::new(w as u32, h as u32));
+    }
+    let outside = pos.x < ax || pos.y < ay || pos.x + w > ax + aw || pos.y + h > ay + ah;
+    if outside {
+        let x = ax + (aw - w) / 2;
+        let y = ay + (ah - h) / 2;
+        let _ = win.set_position(tauri::PhysicalPosition::new(x, y));
+    }
 }

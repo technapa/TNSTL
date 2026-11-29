@@ -142,6 +142,9 @@ export function readableOn(bg: Rgb): Rgb {
   return contrastRatio(bg, WHITE) >= contrastRatio(bg, INK) ? WHITE : INK;
 }
 
+/** En dessous de ce contraste avec le panneau, un aplat d'accent reçoit un filet. */
+export const EDGE_MIN_CONTRAST = 1.6;
+
 /** Seuil WCAG AA pour du texte courant. */
 export const MIN_TEXT_CONTRAST = 4.5;
 
@@ -162,7 +165,7 @@ export function readableAccent(accent: Rgb, backgrounds: Rgb[], text: Rgb): Rgb 
 
 /**
  * Variables CSS finales pour un thème et des couleurs de contraste.
- * Toutes les valeurs sont des « #RRGGBB » (ou « transparent »).
+ * Toutes les valeurs sont des « #RRGGBB », sauf --accent-edge qui peut valoir « transparent ».
  */
 export function computeThemeVars(theme: ThemeName, s: ContrastSettings): Record<string, string> {
   const base = BASE_PALETTE[theme];
@@ -181,7 +184,7 @@ export function computeThemeVars(theme: ThemeName, s: ContrastSettings): Record<
     '--accent-fg': toHex(readableAccent(accent, [panel, soft], parseHex(base.text)!)),
     // Filet des aplats d'accent (bouton principal, tuile logo) quand l'accent se confond avec le panneau
     '--accent-edge':
-      contrastRatio(accent, panel) >= 1.6 ? toHex(accent) : toHex(mix(accent, parseHex(base.text)!, 0.35)),
+      contrastRatio(accent, panel) >= EDGE_MIN_CONTRAST ? 'transparent' : toHex(mix(accent, parseHex(base.text)!, 0.35)),
   };
 
   const banner = parseHex(s.banner);

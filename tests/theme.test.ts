@@ -97,7 +97,10 @@ test('toutes les valeurs produites sont des #RRGGBB valides', () => {
     const h = () => toHex({ r: Math.floor(r() * 256), g: Math.floor(r() * 256), b: Math.floor(r() * 256) });
     for (const theme of ['light', 'dark'] as const) {
       const v = computeThemeVars(theme, { accent: h(), accentText: i % 3 ? '' : h(), banner: i % 2 ? h() : '' });
-      for (const [k, val] of Object.entries(v)) assert.match(val, /^#[0-9A-F]{6}$/, `${k}=${val}`);
+      for (const [k, val] of Object.entries(v)) {
+        if (k === '--accent-edge' && val === 'transparent') continue;
+        assert.match(val, /^#[0-9A-F]{6}$/, `${k}=${val}`);
+      }
     }
   }
 });
@@ -130,3 +133,11 @@ function luminanceOf(hex: string) {
   };
   return 0.2126 * lin(c.r) + 0.7152 * lin(c.g) + 0.0722 * lin(c.b);
 }
+
+test("filet d'accent : transparent si l'accent se détache du panneau, visible sinon", () => {
+  assert.equal(computeThemeVars('light', { accent: '#0F62FE', accentText: '', banner: '' })['--accent-edge'], 'transparent');
+  const g = computeThemeVars('dark', { accent: '#262626', accentText: '', banner: '' });
+  assert.notEqual(g['--accent-edge'], 'transparent');
+  const panel = parseHex(BASE_PALETTE.dark.panel)!;
+  assert.ok(contrastRatio(parseHex(g['--accent-edge'])!, panel) > contrastRatio(parseHex('#262626')!, panel));
+});
