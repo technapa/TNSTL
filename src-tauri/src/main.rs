@@ -2067,32 +2067,51 @@ fn main() {
         .expect("Erreur fatale lors du lancement de TNSTL");
 }
 
-/// Charte TN v2 : la fenêtre doit être entièrement visible à l'ouverture.
-/// Ramène la taille à la zone de travail de l'écran (barre des tâches exclue) et recentre si un bord dépasse
-/// (premier lancement 1480×920 sur un portable à 150 %, ou écran débranché depuis la dernière fermeture).
+/// Charte TN v2 : la fenêtre doit être visible à l'ouverture.
+/// - Taille ramenée à la zone de travail de l'écran (barre des tâches exclue), relue ensuite car la taille
+///   minimale de tauri.conf.json peut l'emporter sur un petit écran.
+/// - Recentrage seulement si la barre de titre n'est sur aucun écran (premier lancement 1480×920 sur un
+///   portable à 150 %, écran débranché) : une fenêtre posée à cheval sur deux écrans reste où elle est.
+/// - Si le bas dépasse l'écran qui porte la barre de titre, la fenêtre remonte (jamais au-dessus du haut).
 fn fit_window_on_screen(win: &tauri::WebviewWindow) {
     if win.is_maximized().unwrap_or(false) {
         return;
     }
-    let monitor = match win.current_monitor() {
+    let current = match win.current_monitor() {
         Ok(Some(m)) => Some(m),
         _ => win.primary_monitor().ok().flatten(),
     };
-    let Some(monitor) = monitor else { return };
-    let area = monitor.work_area();
-    let (ax, ay) = (area.position.x, area.position.y);
-    let (aw, ah) = (area.size.width as i32, area.size.height as i32);
-    let (Ok(pos), Ok(size)) = (win.outer_position(), win.outer_size()) else { return };
-    let (mut w, mut h) = (size.width as i32, size.height as i32);
-    if w > aw || h > ah {
-        w = w.min(aw);
-        h = h.min(ah);
+    let Some(current) = current else { return };
+    let rect = |m: &tauri::Monitor| {
+        let a = m.work_area();
+        (a.position.x, a.position.y, a.size.width as i32, a.size.height as i32)
+    };
+    let (cx, cy, cw, ch) = rect(&current);
+
+    let Ok(size) = win.outer_size() else { return };
+    if size.width as i32 > cw || size.height as i32 > ch {
+        let w = (size.width as i32).min(cw);
+        let h = (size.height as i32).min(ch);
         let _ = win.set_size(tauri::PhysicalSize::new(w as u32, h as u32));
     }
-    let outside = pos.x < ax || pos.y < ay || pos.x + w > ax + aw || pos.y + h > ay + ah;
-    if outside {
-        let x = ax + (aw - w) / 2;
-        let y = ay + (ah - h) / 2;
-        let _ = win.set_position(tauri::PhysicalPosition::new(x, y));
+    let (Ok(pos), Ok(size)) = (win.outer_position(), win.outer_size()) else { return };
+    let (w, h) = (size.width as i32, size.height as i32);
+
+    // Point de la barre de titre (milieu, 16 px sous le bord haut)
+    let (tx, ty) = (pos.x + w / 2, pos.y + 16);
+    let monitors = win.available_monitors().unwrap_or_default();
+    let holder = monitors.iter().map(rect).find(|&(x, y, mw, mh)| tx >= x && tx < x + mw && ty >= y && ty < y + mh);
+
+    match holder {
+        None => {
+            let x = cx + ((cw - w) / 2).max(0);
+            let y = cy + ((ch - h) / 2).max(0);
+            let _ = win.set_position(tauri::PhysicalPosition::new(x, y));
+        }
+        Some((_, my, _, mh)) if pos.y + h > my + mh => {
+            let y = (my + mh - h).max(my);
+            let _ = win.set_position(tauri::PhysicalPosition::new(pos.x, y));
+        }
+        _ => {}
     }
 }

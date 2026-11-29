@@ -58,8 +58,10 @@ test('teintes dérivées : survol 18 % (clair) / 12 % (sombre), accent doux 13 %
     const a = parseHex(hex)!;
     const light = computeThemeVars('light', { accent: hex, accentText: '', banner: '' });
     const dark = computeThemeVars('dark', { accent: hex, accentText: '', banner: '' });
-    assert.equal(light['--accent-hover'], toHex(mix(a, BLACK, 0.18)));
-    assert.equal(dark['--accent-hover'], toHex(mix(a, BLACK, 0.12)));
+    // Survol = assombri 18 % / 12 % ; éclairci du même taux seulement si le texte foncé y perdrait sa lisibilité
+    assert.ok([toHex(mix(a, BLACK, 0.18)), toHex(mix(a, WHITE, 0.18))].includes(light['--accent-hover']));
+    assert.ok([toHex(mix(a, BLACK, 0.12)), toHex(mix(a, WHITE, 0.12))].includes(dark['--accent-hover']));
+    if (light['--accent-text'] === '#FFFFFF') assert.equal(light['--accent-hover'], toHex(mix(a, BLACK, 0.18)));
     assert.equal(light['--accent-soft'], toHex(mix(parseHex(BASE_PALETTE.light.panel)!, a, 0.13)));
     assert.equal(dark['--accent-soft'], toHex(mix(parseHex(BASE_PALETTE.dark.panel)!, a, 0.28)));
   }
@@ -140,4 +142,24 @@ test("filet d'accent : transparent si l'accent se détache du panneau, visible s
   assert.notEqual(g['--accent-edge'], 'transparent');
   const panel = parseHex(BASE_PALETTE.dark.panel)!;
   assert.ok(contrastRatio(parseHex(g['--accent-edge'])!, panel) > contrastRatio(parseHex('#262626')!, panel));
+});
+
+test("survol du bouton principal : le texte garde au moins 4,5:1 (ou ce qu'il avait déjà sur l'accent)", () => {
+  const r = rng(5);
+  const accents = [...SAMPLES];
+  for (let i = 0; i < 400; i++) {
+    accents.push(toHex({ r: Math.floor(r() * 256), g: Math.floor(r() * 256), b: Math.floor(r() * 256) }));
+  }
+  for (const theme of ['light', 'dark'] as const) {
+    for (const a of accents) {
+      const v = computeThemeVars(theme, { accent: a, accentText: '', banner: '' });
+      const text = parseHex(v['--accent-text'])!;
+      const onHover = contrastRatio(parseHex(v['--accent-hover'])!, text);
+      const onAccent = contrastRatio(parseHex(a)!, text);
+      assert.ok(onHover >= Math.min(4.5, onAccent) - 1e-9, `${theme} ${a} : ${onHover.toFixed(2)}:1 au survol`);
+    }
+  }
+  // Cas signalé : Orange TechNapa, texte noir automatique
+  const o = computeThemeVars('light', { accent: '#EA670C', accentText: '', banner: '' });
+  assert.ok(contrastRatio(parseHex(o['--accent-hover'])!, INK) >= 4.5);
 });

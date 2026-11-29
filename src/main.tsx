@@ -1039,7 +1039,14 @@ function App() {
 
   React.useLayoutEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
-    localStorage.setItem('tnstl_theme', theme);
+    document.documentElement.style.background = '';
+    if (!settingsOpen) {
+      try {
+        localStorage.setItem('tnstl_theme', theme);
+      } catch {
+        /* stockage indisponible */
+      }
+    }
     applyThemeVars(theme, settingsOpen ? settingsDraft : contrast);
   }, [theme, contrast, settingsOpen, settingsDraft]);
 
@@ -2300,10 +2307,16 @@ function App() {
     }
     if (e.ctrlKey || e.metaKey) {
       const next = new Set(selectedIds);
-      if (next.has(item.id)) next.delete(item.id);
-      else next.add(item.id);
-      setSelectedIds(next);
-      setPrimaryId(item.id);
+      if (next.has(item.id)) {
+        next.delete(item.id);
+        setSelectedIds(next);
+        // l'élément principal (inspecteur, barre de sélection) doit rester un élément sélectionné
+        setPrimaryId(next.size > 0 ? Array.from(next)[next.size - 1] : null);
+      } else {
+        next.add(item.id);
+        setSelectedIds(next);
+        setPrimaryId(item.id);
+      }
     } else {
       setSelectedIds(new Set([item.id]));
       setPrimaryId(item.id);
@@ -2318,6 +2331,7 @@ function App() {
 
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
         e.preventDefault();
+        if (settingsOpen) return;
         searchInputRef.current?.focus();
         searchInputRef.current?.select();
         return;

@@ -51,3 +51,20 @@ ts	id	event	commit	hash	note	result
 2026-11-29T06:06:26Z	accent-fg-contrast	run	e276c22	7088a1098f7f016d	exit 0, 0.2 s	holds
 2026-11-29T06:06:26Z	accent-fg-contrast	sync	e276c22	7088a1098f7f016d	accent-edge transparent au-dessus du seuil	holds
 2026-11-29T06:06:26Z	accent-fg-contrast	run	e276c22	7088a1098f7f016d	exit 0, 0.2 s	holds
+2026-11-29T06:13:47Z	hover-contrast	add	2a4039c	6d5b6208b0525ba0	Au survol du bouton principal, le texte garde au moins 4,5:1 (ou le contraste qu'il avait sur l'accent)	unchecked
+2026-11-29T06:13:47Z	derived-invariant	amend	2a4039c	6d5b6208b0525ba0	was {"property":"survol accent = accent assombri 18 % (12 % sombre), accent doux = 13 % (28 %) sur Panel, toutes les sorties sont #RRGGBB","covers":"src/theme.ts","command":"node --test tests/theme.test.ts","level":"sampled"} evidence: survol éclairci quand le texte auto est foncé (revue F2)	unchecked
+2026-11-29T06:13:47Z	contrast-postcondition	run	2a4039c	6d5b6208b0525ba0	exit 0, 0.2 s	holds
+2026-11-29T06:13:48Z	contrast-postcondition	sync	2a4039c	6d5b6208b0525ba0	revue F2 : accentHover	holds
+2026-11-29T06:13:48Z	contrast-postcondition	run	2a4039c	6d5b6208b0525ba0	exit 0, 0.2 s	holds
+2026-11-29T06:13:49Z	derived-invariant	run	2a4039c	6d5b6208b0525ba0	exit 0, 0.2 s	holds
+2026-11-29T06:13:49Z	derived-invariant	sync	2a4039c	6d5b6208b0525ba0	revue F2 : accentHover	holds
+2026-11-29T06:13:49Z	derived-invariant	run	2a4039c	6d5b6208b0525ba0	exit 0, 0.2 s	holds
+2026-11-29T06:13:50Z	hex-precondition	run	2a4039c	6d5b6208b0525ba0	exit 0, 0.2 s	holds
+2026-11-29T06:13:50Z	hex-precondition	sync	2a4039c	6d5b6208b0525ba0	revue F2 : accentHover	holds
+2026-11-29T06:13:50Z	hex-precondition	run	2a4039c	6d5b6208b0525ba0	exit 0, 0.2 s	holds
+2026-11-29T06:13:51Z	accent-fg-contrast	run	2a4039c	6d5b6208b0525ba0	exit 0, 0.2 s	holds
+2026-11-29T06:13:51Z	accent-fg-contrast	sync	2a4039c	6d5b6208b0525ba0	revue F2 : accentHover	holds
+2026-11-29T06:13:51Z	accent-fg-contrast	run	2a4039c	6d5b6208b0525ba0	exit 0, 0.2 s	holds
+2026-11-29T06:13:52Z	hover-contrast	run	2a4039c	6d5b6208b0525ba0	exit 0, 0.3 s	holds
+2026-11-29T06:13:52Z	hover-contrast	sync	2a4039c	6d5b6208b0525ba0	revue F2 : accentHover	holds
+2026-11-29T06:13:52Z	hover-contrast	run	2a4039c	6d5b6208b0525ba0	exit 0, 0.3 s	holds

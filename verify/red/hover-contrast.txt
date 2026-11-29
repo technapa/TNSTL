@@ -1,0 +1,2 @@
+  AssertionError [ERR_ASSERTION]: light #2E8B7A : 3.11:1 au survol
+FAIL seeded defect: survol toujours assombri vers le noir (texte foncé illisible)

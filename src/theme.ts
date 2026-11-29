@@ -142,6 +142,21 @@ export function readableOn(bg: Rgb): Rgb {
   return contrastRatio(bg, WHITE) >= contrastRatio(bg, INK) ? WHITE : INK;
 }
 
+/**
+ * Survol des boutons principaux : accent assombri de 18 % (12 % en sombre), comme la charte.
+ * Si le texte posé dessus est foncé et que l'assombrissement le rend moins lisible que 4,5:1
+ * (ex. Orange TechNapa avec texte noir automatique), on éclaircit l'accent du même taux à la place.
+ */
+export function accentHover(accent: Rgb, text: Rgb, isDark: boolean): Rgb {
+  const t = isDark ? 0.12 : 0.18;
+  const darker = mix(accent, BLACK, t);
+  const textIsDark = luminance(text) < 0.2;
+  if (!textIsDark || contrastRatio(darker, text) >= Math.min(MIN_TEXT_CONTRAST, contrastRatio(accent, text))) {
+    return darker;
+  }
+  return mix(accent, WHITE, t);
+}
+
 /** En dessous de ce contraste avec le panneau, un aplat d'accent reçoit un filet. */
 export const EDGE_MIN_CONTRAST = 1.6;
 
@@ -176,9 +191,10 @@ export function computeThemeVars(theme: ThemeName, s: ContrastSettings): Record<
   const accentText = forcedAccentText ?? readableOn(accent);
 
   const soft = mix(panel, accent, isDark ? 0.28 : 0.13);
+  const hover = accentHover(accent, accentText, isDark);
   const vars: Record<string, string> = {
     '--accent': toHex(accent),
-    '--accent-hover': toHex(mix(accent, BLACK, isDark ? 0.12 : 0.18)),
+    '--accent-hover': toHex(hover),
     '--accent-soft': toHex(soft),
     '--accent-text': toHex(accentText),
     '--accent-fg': toHex(readableAccent(accent, [panel, soft], parseHex(base.text)!)),

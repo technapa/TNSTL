@@ -52,7 +52,10 @@ function ColorRow({
           type="button"
           className={`swatch swatch-auto ${current === '' ? 'active' : ''}`}
           title={emptyLabel}
-          onClick={() => onChange('')}
+          onClick={() => {
+            setText('');
+            onChange('');
+          }}
         >
           Auto
         </button>
@@ -64,7 +67,10 @@ function ColorRow({
             style={{ background: hex }}
             title={`${name} (${hex})`}
             aria-label={name}
-            onClick={() => onChange(hex)}
+            onClick={() => {
+              setText(hex);
+              onChange(hex);
+            }}
           />
         ))}
         <input
@@ -88,10 +94,20 @@ function ColorRow({
 }
 
 export function SettingsDialog(p: Props) {
+  const downOnBackdrop = React.useRef(false);
   const set = (k: keyof ContrastSettings) => (v: string) => p.onDraftChange({ ...p.draft, [k]: v });
 
   return (
-    <div className="modal-backdrop" onClick={p.onCancel}>
+    <div
+      className="modal-backdrop"
+      onMouseDown={(e) => {
+        downOnBackdrop.current = e.target === e.currentTarget;
+      }}
+      onClick={(e) => {
+        if (downOnBackdrop.current && e.target === e.currentTarget) p.onCancel();
+        downOnBackdrop.current = false;
+      }}
+    >
       <div className="modal-dialog settings-modal" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <span className="modal-title">Paramètres</span>
