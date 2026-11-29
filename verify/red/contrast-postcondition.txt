@@ -1,0 +1,2 @@
+  AssertionError [ERR_ASSERTION]: #777777 : choix moins lisible
+FAIL seeded defect: comparaison au noir pur au lieu de #16181D

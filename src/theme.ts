@@ -131,12 +131,13 @@ export const WHITE: Rgb = { r: 255, g: 255, b: 255 };
 export const BLACK: Rgb = { r: 0, g: 0, b: 0 };
 export const INK: Rgb = { r: 0x16, g: 0x18, b: 0x1d };
 
-/** Blanc ou noir (#16181D) selon le meilleur contraste WCAG sur la couleur donnée. */
+/**
+ * Blanc ou noir (#16181D) selon le meilleur contraste WCAG sur la couleur donnée.
+ * Compare avec le noir réellement affiché (#16181D) et non le noir pur : sinon, sur les gris
+ * moyens (#777777…), le noir était choisi alors que le blanc est plus lisible.
+ */
 export function readableOn(bg: Rgb): Rgb {
-  const l = luminance(bg);
-  const contrastWhite = 1.05 / (l + 0.05);
-  const contrastBlack = (l + 0.05) / 0.05;
-  return contrastWhite >= contrastBlack ? WHITE : INK;
+  return contrastRatio(bg, WHITE) >= contrastRatio(bg, INK) ? WHITE : INK;
 }
 
 /**

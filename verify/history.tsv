@@ -1,0 +1,14 @@
+ts	id	event	commit	hash	note	result
+2026-11-29T05:45:18Z	contrast-postcondition	add	1339c77	431c4883889d411a	readableOn(c) est #FFFFFF ou #16181D et son contraste WCAG avec c est >= celui de l'autre choix	unchecked
+2026-11-29T05:45:18Z	derived-invariant	add	1339c77	431c4883889d411a	survol accent = accent assombri 18 % (12 % sombre), accent doux = 13 % (28 %) sur Panel, toutes les sorties sont #RRGGBB	unchecked
+2026-11-29T05:45:18Z	hex-precondition	add	1339c77	431c4883889d411a	seule une saisie #RRGGBB est appliquée ; invalide ou vide = couleur du thème	unchecked
+2026-11-29T05:45:26Z	contrast-postcondition	run	1339c77	431c4883889d411a	exit 0, 0.3 s	holds
+2026-11-29T05:45:26Z	derived-invariant	run	1339c77	431c4883889d411a	exit 0, 0.2 s	holds
+2026-11-29T05:45:27Z	hex-precondition	run	1339c77	431c4883889d411a	exit 0, 0.2 s	holds
+2026-11-29T05:45:34Z	hex-precondition	amend	1339c77	431c4883889d411a	was {"property":"seule une saisie #RRGGBB est appliquée ; invalide ou vide = couleur du thème","covers":"src/theme.ts","command":"node --test tests/theme.test.ts","level":"exhaustive"} evidence: les cas sont des exemples, pas une énumération	unchecked
+2026-11-29T05:45:34Z	hex-precondition	run	1339c77	431c4883889d411a	exit 0, 0.3 s	holds
+2026-11-29T05:45:42Z	waived-src-settingsdialog-tsx	waive	1339c77		mise en page et câblage d'interface : la logique de couleurs est dans src/theme.ts, couverte; vérifié par captures	waived
+2026-11-29T05:45:42Z	waived-src-main-tsx	waive	1339c77		mise en page et câblage d'interface : la logique de couleurs est dans src/theme.ts, couverte; vérifié par captures	waived
+2026-11-29T05:45:42Z	waived-src-vite-env-d-ts	waive	1339c77		mise en page et câblage d'interface : la logique de couleurs est dans src/theme.ts, couverte; vérifié par captures	waived
+2026-11-29T05:45:43Z	waived-src-dev-mock-ts	waive	1339c77		données de démonstration chargées seulement en développement navigateur	waived
+2026-11-29T05:45:43Z	waived-src-tauri-src-win-drag-single-rs	waive	1339c77		travail en cours du propriétaire (commit e2bc671), hors périmètre de ce run	waived

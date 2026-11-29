@@ -1,0 +1,2 @@
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+FAIL seeded defect: taux de survol clair/sombre inversés

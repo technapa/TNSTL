@@ -1,0 +1,103 @@
+// Test de ce qui ne doit pas casser : couleurs de contraste de la charte TN v2.
+// Lancer : node --test tests/   (Node ≥ 23.6, types TypeScript retirés nativement)
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  BASE_PALETTE,
+  computeThemeVars,
+  contrastRatio,
+  mix,
+  normalizeHex,
+  parseHex,
+  readableOn,
+  toHex,
+  WHITE,
+  INK,
+  BLACK,
+  type Rgb,
+} from '../src/theme.ts';
+
+const SAMPLES = [
+  '#0F62FE', '#2E8B7A', '#EA670C', '#6929C4', '#DA1E28', '#262626',
+  '#16181D', '#0B1F3A', '#0E3B36', '#3A1F0B', '#E3E7ED', '#FFFFFF', '#000000',
+  '#777777', '#808080', '#FFFF00', '#00FF00', '#3B82F6',
+];
+
+function rng(seed: number) {
+  return () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+}
+
+test('texte automatique : toujours blanc ou noir, et jamais le moins lisible des deux', () => {
+  const r = rng(42);
+  const colors: Rgb[] = SAMPLES.map((h) => parseHex(h)!);
+  for (let i = 0; i < 2000; i++) {
+    colors.push({ r: Math.floor(r() * 256), g: Math.floor(r() * 256), b: Math.floor(r() * 256) });
+  }
+  for (const c of colors) {
+    const t = readableOn(c);
+    assert.ok(t === WHITE || t === INK, `${toHex(c)} → ${toHex(t)}`);
+    const other = t === WHITE ? INK : WHITE;
+    assert.ok(contrastRatio(c, t) >= contrastRatio(c, other), `${toHex(c)} : choix moins lisible`);
+  }
+});
+
+test('cas de la charte : Bleu TN → blanc, Orange TechNapa → noir (auto), gris clair → noir', () => {
+  assert.equal(toHex(readableOn(parseHex('#0F62FE')!)), '#FFFFFF');
+  assert.equal(toHex(readableOn(parseHex('#EA670C')!)), '#16181D');
+  assert.equal(toHex(readableOn(parseHex('#E3E7ED')!)), '#16181D');
+  assert.equal(toHex(readableOn(parseHex('#16181D')!)), '#FFFFFF');
+});
+
+test('texte forcé : orange + blanc reste blanc', () => {
+  const v = computeThemeVars('light', { accent: '#EA670C', accentText: '#FFFFFF', banner: '' });
+  assert.equal(v['--accent-text'], '#FFFFFF');
+});
+
+test('teintes dérivées : survol 18 % (clair) / 12 % (sombre), accent doux 13 % / 28 %', () => {
+  for (const hex of SAMPLES) {
+    const a = parseHex(hex)!;
+    const light = computeThemeVars('light', { accent: hex, accentText: '', banner: '' });
+    const dark = computeThemeVars('dark', { accent: hex, accentText: '', banner: '' });
+    assert.equal(light['--accent-hover'], toHex(mix(a, BLACK, 0.18)));
+    assert.equal(dark['--accent-hover'], toHex(mix(a, BLACK, 0.12)));
+    assert.equal(light['--accent-soft'], toHex(mix(parseHex(BASE_PALETTE.light.panel)!, a, 0.13)));
+    assert.equal(dark['--accent-soft'], toHex(mix(parseHex(BASE_PALETTE.dark.panel)!, a, 0.28)));
+  }
+  // Valeur de référence calculée à la main : #0F62FE assombri de 18 % = (12, 80, 208)
+  assert.equal(computeThemeVars('light', { accent: '#0F62FE', accentText: '', banner: '' })['--accent-hover'], '#0C50D0');
+});
+
+test('bandeau : défaut discret = PanelAlt + texte du thème ; personnalisé = texte auto + filet décalé de 10 %', () => {
+  const def = computeThemeVars('light', { accent: '', accentText: '', banner: '' });
+  assert.equal(def['--banner'], '#F5F7FA');
+  assert.equal(def['--banner-text'], '#1C2430');
+  assert.equal(def['--banner-border'], '#E3E8EF');
+  const night = computeThemeVars('light', { accent: '', accentText: '', banner: '#0B1F3A' });
+  assert.equal(night['--banner-text'], '#FFFFFF');
+  assert.equal(night['--banner-border'], toHex(mix(parseHex('#0B1F3A')!, WHITE, 0.1)));
+  const grey = computeThemeVars('dark', { accent: '', accentText: '', banner: '#E3E7ED' });
+  assert.equal(grey['--banner-text'], '#1C2430');
+  assert.equal(grey['--banner-btn-hover'], toHex(mix(parseHex('#E3E7ED')!, BLACK, 0.12)));
+});
+
+test('saisie : seul #RRGGBB est accepté, vide = couleur du thème', () => {
+  assert.equal(normalizeHex(' 0f62fe '), '#0F62FE');
+  assert.equal(normalizeHex('#0F62F'), '');
+  assert.equal(normalizeHex('#GGGGGG'), '');
+  assert.equal(normalizeHex('red'), '');
+  const v = computeThemeVars('light', { accent: 'pas une couleur', accentText: '#12', banner: 'x' });
+  assert.equal(v['--accent'], '#0F62FE');
+  assert.equal(v['--accent-text'], '#FFFFFF');
+  assert.equal(v['--banner'], '#F5F7FA');
+});
+
+test('toutes les valeurs produites sont des #RRGGBB valides', () => {
+  const r = rng(7);
+  for (let i = 0; i < 300; i++) {
+    const h = () => toHex({ r: Math.floor(r() * 256), g: Math.floor(r() * 256), b: Math.floor(r() * 256) });
+    for (const theme of ['light', 'dark'] as const) {
+      const v = computeThemeVars(theme, { accent: h(), accentText: i % 3 ? '' : h(), banner: i % 2 ? h() : '' });
+      for (const [k, val] of Object.entries(v)) assert.match(val, /^#[0-9A-F]{6}$/, `${k}=${val}`);
+    }
+  }
+});
