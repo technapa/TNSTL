@@ -230,6 +230,8 @@ function query(args: any) {
   list.sort((a, b) => a.name.localeCompare(b.name, 'fr'));
   if (!spec.sort_asc) list.reverse();
   const f = spec.folder_id ? FOLDERS.find((x) => x.id === spec.folder_id) : null;
+  const rec = f ? ITEMS.filter((i) => descendants(f.id).includes(i.folder_id)).length : 0;
+  const direct = f ? ITEMS.filter((i) => i.folder_id === f.id).length : 0;
   return {
     revision: 1,
     total_matching: list.length,
@@ -240,11 +242,11 @@ function query(args: any) {
           path: `D:\\Bibliotheque\\${f.name}`,
           rel_path: f.name,
           is_root: Boolean(f.is_root),
-          direct_count: list.length,
-          recursive_count: list.length,
+          direct_count: direct,
+          recursive_count: rec,
           other_count: 0,
           archive_count: 0,
-          recursive_total_files: list.length,
+          recursive_total_files: rec,
           recursive_archives: 0,
           image_names: [],
           poster_version: 1,

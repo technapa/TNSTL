@@ -351,7 +351,7 @@ h1, h2, h3, strong, b {
 }
 
 .dock-section-header > span:first-child::after {
-  content: '';
+  content: none;
   display: inline-block;
   width: 6px;
   height: 6px;
@@ -490,8 +490,8 @@ h1, h2, h3, strong, b {
 }
 
 .viewport-stage .segmented {
-  background: var(--panel);
-  border: 1px solid var(--border);
+  background: var(--pill-hover);
+  border: none;
   padding: 3px;
 }
 
@@ -500,9 +500,8 @@ h1, h2, h3, strong, b {
 }
 
 .viewport-stage .seg-btn.active {
-  background: var(--accent-soft);
-  color: var(--accent-fg);
-  box-shadow: none;
+  background: var(--panel);
+  color: var(--text);
 }
 
 .canvas-toolbar .zoom-control {
@@ -621,7 +620,12 @@ h1, h2, h3, strong, b {
 
 /* Barre d'actions de sélection (remplace le groupe « Sélection » du ruban) */
 .context-popup {
-  bottom: 18px;
+  position: static;
+  transform: none;
+  align-self: center;
+  margin: 0 18px 12px;
+  bottom: auto;
+  left: auto;
   padding: 6px 8px 6px 14px;
   gap: 6px;
   border: 1px solid var(--border);
@@ -964,6 +968,9 @@ input[type='range'] {
   .brand-subtitle {
     display: none;
   }
+}
+
+@media (max-width: 1240px) {
   .pill-btn:not(.icon-only) span {
     display: none;
   }
@@ -989,6 +996,12 @@ input[type='range'] {
     width: 240px;
     min-width: 220px;
   }
+  .banner-meta {
+    visibility: hidden;
+  }
+}
+
+@media (max-width: 980px) {
   .banner-btn span {
     display: none;
   }
@@ -1038,11 +1051,46 @@ input[type='range'] {
 
 /* Grille : place pour la barre de sélection flottante */
 .grid-scroll.has-selection-bar {
-  padding-bottom: 84px;
+  padding-bottom: 12px;
 }
 
 .insp-field-label {
   font-size: 11.5px;
   color: var(--muted);
   margin-bottom: -4px;
+}
+
+/* Filet des aplats d'accent quand l'accent se confond avec le panneau */
+.primary-btn,
+.btn-sm.primary {
+  box-shadow: inset 0 0 0 1px var(--accent-edge);
+}
+
+/* Filtres du canevas : pilules sur le fond gris, pas de seconde carte */
+.filter-bar {
+  background: transparent;
+  border: none;
+  padding: 0 0 4px;
+}
+
+.filter-select,
+.format-ext-select {
+  height: 32px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0 10px;
+}
+
+.dock-mini-btn {
+  width: 26px;
+  height: 26px;
+}
+
+.btn-row {
+  flex-wrap: nowrap;
+}
+
+.btn-row > .btn-sm:not(.flex-1) {
+  flex-shrink: 0;
 }

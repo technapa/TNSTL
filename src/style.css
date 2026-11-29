@@ -148,7 +148,7 @@ textarea {
 
 .brand-title {
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.2px;
   color: var(--text);
 }
@@ -348,7 +348,7 @@ textarea {
 
 .ribbon-label {
   font-size: 9.5px;
-  font-weight: 700;
+  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.55px;
   color: var(--muted);
@@ -433,7 +433,7 @@ textarea {
   justify-content: space-between;
   padding: 8px 8px 4px;
   font-size: 10.5px;
-  font-weight: 700;
+  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.5px;
   color: var(--muted);
@@ -681,7 +681,7 @@ textarea {
 
 .section-caption {
   font-size: 10.5px;
-  font-weight: 700;
+  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.45px;
   color: var(--muted);
@@ -862,7 +862,7 @@ textarea {
   padding: 1px 5px;
   border-radius: 3px;
   font-size: 9.5px;
-  font-weight: 700;
+  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.4px;
   background: rgba(28, 36, 48, 0.76);
@@ -870,14 +870,14 @@ textarea {
 }
 
 .ext-badge.ext-3mf {
-  background: #0f62fe;
+  background: #0b3d91;
 }
 
 .poster-kind-badge {
   padding: 1px 5px;
   border-radius: 3px;
   font-size: 9px;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.3px;
   background: rgba(234, 103, 12, 0.90);
   color: #ffffff;
@@ -982,7 +982,7 @@ textarea {
 .empty-stage h2 {
   margin: 0;
   font-size: 15px;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .empty-stage p {
@@ -1009,7 +1009,7 @@ textarea {
 }
 
 .context-count {
-  font-weight: 700;
+  font-weight: 600;
   color: var(--accent-fg);
   padding-right: 6px;
   border-right: 1px solid var(--border);
@@ -1059,7 +1059,7 @@ textarea {
 
 .insp-card-title {
   font-size: 10.5px;
-  font-weight: 700;
+  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.45px;
   color: var(--muted);
@@ -1314,7 +1314,7 @@ textarea {
   height: 16px;
   padding: 0 5px;
   font-size: 9.5px;
-  font-weight: 700;
+  font-weight: 600;
   border-radius: 3px;
   border: 1px solid var(--border);
   background: var(--panel-alt);
@@ -1502,7 +1502,7 @@ textarea {
 
 .modal-title {
   font-size: 13.5px;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .folder-picker-list {
@@ -1685,7 +1685,7 @@ textarea {
   background: rgba(28, 36, 48, 0.80);
   color: #ffffff;
   font-size: 9.5px;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.3px;
 }
 
@@ -1775,7 +1775,7 @@ textarea {
 
 .nas-section-title {
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.45px;
   color: var(--muted);
@@ -1815,7 +1815,7 @@ textarea {
 }
 
 .nas-root-path {
-  font-weight: 700;
+  font-weight: 600;
   font-size: 12px;
   color: var(--text);
   word-break: break-all;
@@ -1823,7 +1823,7 @@ textarea {
 
 .nas-type-tag {
   font-size: 10px;
-  font-weight: 700;
+  font-weight: 600;
   padding: 2px 6px;
   border-radius: 3px;
   background: var(--accent-soft);
@@ -1886,7 +1886,7 @@ textarea {
 .open-app-header {
   padding: 6px 10px 5px;
   font-size: 10px;
-  font-weight: 700;
+  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.45px;
   color: var(--muted);
@@ -1960,7 +1960,7 @@ textarea {
 .ctx-section-label {
   padding: 4px 10px 2px;
   font-size: 10px;
-  font-weight: 700;
+  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.4px;
   color: var(--muted);
@@ -2085,7 +2085,7 @@ textarea {
 
 .app-cfg-status {
   font-size: 10px;
-  font-weight: 700;
+  font-weight: 600;
   padding: 1px 6px;
   border-radius: 3px;
   white-space: nowrap;
@@ -2117,7 +2117,7 @@ textarea {
   align-items: center;
   justify-content: space-between;
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.45px;
   color: var(--muted);
@@ -2150,7 +2150,7 @@ textarea {
   align-items: center;
   gap: 4px;
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--muted);
 }
 
@@ -2216,18 +2216,18 @@ textarea {
 .nav-row-count.warn {
   background: var(--danger-soft);
   color: var(--danger);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .nav-row-count.accent {
   background: var(--accent-soft);
   color: var(--accent-fg);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .dup-badge {
   font-size: 9.5px;
-  font-weight: 700;
+  font-weight: 600;
   padding: 1px 5px;
   border-radius: 3px;
   background: #fff3e8;
@@ -2243,7 +2243,7 @@ textarea {
 
 .corrupt-badge {
   font-size: 9.5px;
-  font-weight: 700;
+  font-weight: 600;
   padding: 1px 5px;
   border-radius: 3px;
   background: var(--danger-soft);
@@ -2257,7 +2257,7 @@ textarea {
   top: 7px;
   right: 7px;
   font-size: 9.5px;
-  font-weight: 700;
+  font-weight: 600;
   padding: 2px 6px;
   border-radius: 3px;
   background: var(--danger);
@@ -2352,7 +2352,7 @@ textarea {
 
 .audit-tab-count {
   font-size: 10.5px;
-  font-weight: 700;
+  font-weight: 600;
   padding: 1px 5px;
   border-radius: 3px;
   background: var(--panel);
@@ -2464,7 +2464,7 @@ textarea {
 
 .audit-status-pill {
   font-size: 10.5px;
-  font-weight: 700;
+  font-weight: 600;
   padding: 2px 7px;
   border-radius: 3px;
   white-space: nowrap;

@@ -88,14 +88,6 @@ function ColorRow({
 }
 
 export function SettingsDialog(p: Props) {
-  React.useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') p.onCancel();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [p.onCancel]);
-
   const set = (k: keyof ContrastSettings) => (v: string) => p.onDraftChange({ ...p.draft, [k]: v });
 
   return (

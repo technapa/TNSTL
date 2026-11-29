@@ -179,6 +179,9 @@ export function computeThemeVars(theme: ThemeName, s: ContrastSettings): Record<
     '--accent-soft': toHex(soft),
     '--accent-text': toHex(accentText),
     '--accent-fg': toHex(readableAccent(accent, [panel, soft], parseHex(base.text)!)),
+    // Filet des aplats d'accent (bouton principal, tuile logo) quand l'accent se confond avec le panneau
+    '--accent-edge':
+      contrastRatio(accent, panel) >= 1.6 ? toHex(accent) : toHex(mix(accent, parseHex(base.text)!, 0.35)),
   };
 
   const banner = parseHex(s.banner);

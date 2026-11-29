@@ -373,7 +373,7 @@ function appCategoryIcon(cat: string): string {
 function TNLogo({ size = 40 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" className="tn-logo">
-      <rect width="64" height="64" rx="17.6" fill="var(--accent)" />
+      <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="17" fill="var(--accent)" stroke="var(--accent-edge)" strokeWidth="1.5" />
       <polygon points="32,5 55.4,18.5 55.4,45.5 32,59 8.6,45.5 8.6,18.5" fill="var(--accent-text)" />
       <polyline
         points="9.2,18.8 32,32 54.8,18.8"
@@ -1046,6 +1046,15 @@ function App() {
   useEffect(() => {
     localStorage.setItem('tnstl_show_ribbon', showRibbon ? '1' : '0');
   }, [showRibbon]);
+
+  useEffect(() => {
+    if (!primaryId) return;
+    const t = setTimeout(() => {
+      const el = document.querySelector(`[data-drop-item-id="${CSS.escape(primaryId)}"]`);
+      (el as HTMLElement | null)?.scrollIntoView({ block: 'nearest' });
+    }, 30);
+    return () => clearTimeout(t);
+  }, [primaryId]);
 
   const focusInspectorRename = useCallback(() => {
     requestAnimationFrame(() => {
@@ -2323,10 +2332,12 @@ function App() {
         else if (ctxMenu) setCtxMenu(null);
         else if (newSubfolderModal) setNewSubfolderModal(null);
         else if (moveModalItemIds) setMoveModalItemIds(null);
+        else if (settingsOpen) cancelSettings();
         return;
       }
 
-      if (inInput) return;
+      // Paramètres ouverts : aucun raccourci de bibliothèque (Suppr, F2, flèches…) derrière la fenêtre
+      if (inInput || settingsOpen) return;
 
       if (e.code === 'Space') {
         if (primaryItem) {
@@ -2407,6 +2418,8 @@ function App() {
     moveModalItemIds,
     navView,
     currentFolderInfo,
+    settingsOpen,
+    cancelSettings,
   ]);
 
   // ======================= RECURSIVE FOLDER TREE RENDERER =======================
@@ -2474,7 +2487,7 @@ function App() {
             <Icon
               name={node.is_root ? 'server' : 'folder'}
               size={14}
-              color={node.color || (node.is_root ? '#0f62fe' : '#5c6878')}
+              color={node.color || (node.is_root ? 'var(--accent)' : 'var(--muted)')}
               filled={Boolean(node.color) && !node.is_root}
             />
 
@@ -3679,6 +3692,7 @@ function App() {
                   </button>
                 )}
 
+                {(showRibbon || fileFilter === 'duplicates') && (
                 <button
                   type="button"
                   className={`filter-pill ${fileFilter === 'duplicates' ? 'active' : ''}`}
@@ -3690,7 +3704,9 @@ function App() {
                   <Icon name="copy" size={11} />
                   <span>Doublons</span>
                 </button>
+                )}
 
+                {(showRibbon || fileFilter === 'no_poster') && (
                 <button
                   type="button"
                   className={`filter-pill ${fileFilter === 'no_poster' ? 'active' : ''}`}
@@ -3702,6 +3718,7 @@ function App() {
                   <Icon name="image" size={11} />
                   <span>Sans affiche</span>
                 </button>
+                )}
 
                 {navView === 'folder' &&
                   currentFolderInfo &&
@@ -4141,7 +4158,7 @@ function App() {
                                     color={
                                       isEmptyStrict
                                         ? 'var(--danger)'
-                                        : sf.color || '#0f62fe'
+                                        : sf.color || 'var(--accent)'
                                     }
                                     filled={Boolean(sf.color) && !sf.is_root}
                                   />
@@ -4270,7 +4287,7 @@ function App() {
                                     color={
                                       isEmptyStrict
                                         ? 'var(--danger)'
-                                        : sf.color || '#0f62fe'
+                                        : sf.color || 'var(--accent)'
                                     }
                                     filled={Boolean(sf.color) && !sf.is_root}
                                   />
@@ -5512,7 +5529,7 @@ function App() {
                   <Icon
                     name={node.is_root ? 'server' : 'folder'}
                     size={14}
-                    color={node.color || '#0f62fe'}
+                    color={node.color || 'var(--accent)'}
                   />
                   <span className="nav-row-label">{node.name}</span>
                   <span className="nav-row-count">{node.direct_count}</span>
