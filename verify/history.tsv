@@ -18,3 +18,8 @@ ts	id	event	commit	hash	note	result
 2026-11-29T05:55:21Z	derived-invariant	sync	0421fbe	31df61ced0f9ebbc	readableAccent ajouté, readableOn inchangé depuis la correction INK	holds
 2026-11-29T05:55:21Z	hex-precondition	run	0421fbe	31df61ced0f9ebbc	exit 0, 0.2 s	holds
 2026-11-29T05:55:21Z	hex-precondition	sync	0421fbe	31df61ced0f9ebbc	readableAccent ajouté, readableOn inchangé depuis la correction INK	holds
+2026-11-29T05:55:30Z	accent-fg-contrast	add	92f1f60	31df61ced0f9ebbc	La couleur --accent-fg atteint au moins 4,5:1 sur le panneau et l'accent doux, en clair et en sombre	unchecked
+2026-11-29T05:55:30Z	contrast-postcondition	run	92f1f60	31df61ced0f9ebbc	exit 0, 0.2 s	holds
+2026-11-29T05:55:30Z	derived-invariant	run	92f1f60	31df61ced0f9ebbc	exit 0, 0.2 s	holds
+2026-11-29T05:55:30Z	hex-precondition	run	92f1f60	31df61ced0f9ebbc	exit 0, 0.2 s	holds
+2026-11-29T05:55:31Z	accent-fg-contrast	run	92f1f60	31df61ced0f9ebbc	exit 0, 0.2 s	holds
