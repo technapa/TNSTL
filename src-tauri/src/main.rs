@@ -1798,6 +1798,25 @@ fn main() {
     let lib_for_protocol = Arc::clone(&library);
 
     tauri::Builder::default()
+        // Charte TN v2 : la fenêtre rouvre à la taille et à l'emplacement de sa dernière ouverture
+        // (agrandie si elle l'était ; dimensions normales enregistrées ; recentrée si l'écran a disparu).
+        .plugin(
+            tauri_plugin_window_state::Builder::default()
+                .with_state_flags(
+                    tauri_plugin_window_state::StateFlags::SIZE
+                        | tauri_plugin_window_state::StateFlags::POSITION
+                        | tauri_plugin_window_state::StateFlags::MAXIMIZED,
+                )
+                .build(),
+        )
+        .setup(|app| {
+            // La fenêtre est créée masquée (tauri.conf.json) : on l'affiche une fois l'état restauré, sans saut visible.
+            if let Some(win) = tauri::Manager::get_webview_window(app, "main") {
+                let _ = win.show();
+                let _ = win.set_focus();
+            }
+            Ok(())
+        })
         .manage(AppState {
             library,
             watcher_started: AtomicBool::new(false),
