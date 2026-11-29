@@ -68,3 +68,7 @@ ts	id	event	commit	hash	note	result
 2026-11-29T06:13:52Z	hover-contrast	run	2a4039c	6d5b6208b0525ba0	exit 0, 0.3 s	holds
 2026-11-29T06:13:52Z	hover-contrast	sync	2a4039c	6d5b6208b0525ba0	revue F2 : accentHover	holds
 2026-11-29T06:13:52Z	hover-contrast	run	2a4039c	6d5b6208b0525ba0	exit 0, 0.3 s	holds
+2026-11-29T06:16:38Z	waived-src-tauri-src-library-rs	waive	ab8bf39		travail en cours du propriétaire (commit e2bc671), hors périmètre	waived
+2026-11-29T06:16:39Z	waived-src-tauri-src-main-rs	waive	ab8bf39		câblage Tauri ; fit_window_on_screen dépend des écrans réels, vérifié par lancement de l'exe publié (fenêtre visible) et relecture	waived
+2026-11-29T06:16:39Z	waived-public-boot-theme-js	waive	ab8bf39		script de démarrage du thème (2 lignes) et générateur d'icône, vérifiés par captures et aperçu de l'icône	waived
+2026-11-29T06:16:39Z	waived-scripts-make-icon-py	waive	ab8bf39		script de démarrage du thème (2 lignes) et générateur d'icône, vérifiés par captures et aperçu de l'icône	waived
