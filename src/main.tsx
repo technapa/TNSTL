@@ -5,7 +5,17 @@ import { listen } from '@tauri-apps/api/event';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { Viewer3D } from './Viewer3D';
 import { Preview2D } from './Preview2D';
+import {
+  EMPTY_CONTRAST,
+  applyThemeVars,
+  loadContrast,
+  normalizeHex,
+  saveContrast,
+  type ContrastSettings,
+} from './theme';
+import { SettingsDialog } from './SettingsDialog';
 import './style.css';
+import './tn-v2.css';
 
 // ======================= DATA TYPES =======================
 
@@ -359,36 +369,20 @@ function appCategoryIcon(cat: string): string {
 
 // ======================= TECHNAPA BRAND & MONOCHROME SVG ICONS =======================
 
-function TNLogo({ size = 21 }: { size?: number }) {
+/** Tuile logo charte TN v2 : carré arrondi couleur d'accent + cube plein (arêtes découpées dans la tuile). */
+function TNLogo({ size = 40 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 64 64" fill="none" aria-hidden="true">
-      <path
-        d="M28.5 3h7l1.2 5.3a22.5 22.5 0 0 1 4.8 2l4.7-2.8 4.9 4.9-2.8 4.7a22.5 22.5 0 0 1 2 4.8L55.6 23v7l-5.3 1.2a22.5 22.5 0 0 1-2 4.8l2.8 4.7-4.9 4.9-4.7-2.8a22.5 22.5 0 0 1-4.8 2L35.5 50h-7l-1.2-5.3a22.5 22.5 0 0 1-4.8-2l-4.7 2.8-4.9-4.9 2.8-4.7a22.5 22.5 0 0 1-2-4.8L8.4 30v-7l5.3-1.2a22.5 22.5 0 0 1 2-4.8l-2.8-4.7 4.9-4.9 4.7 2.8a22.5 22.5 0 0 1 4.8-2L28.5 3z"
-        transform="translate(0, 5)"
-        fill="#ea670c"
-        stroke="#1c2128"
-        strokeWidth="2.5"
-        strokeLinejoin="round"
-      />
-      <circle cx="32" cy="32" r="16.5" fill="#1c2128" stroke="#ffffff" strokeWidth="2" />
-      <polygon points="32,18 44,25 32,32 20,25" fill="#ff8533" />
-      <polygon points="20,25 32,32 32,46 20,39" fill="#ea670c" />
-      <polygon points="32,32 44,25 44,39 32,46" fill="#c24e00" />
+    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" className="tn-logo">
+      <rect width="64" height="64" rx="17.6" fill="var(--accent)" />
+      <polygon points="32,8 53,20 53,44 32,56 11,44 11,20" fill="var(--accent-text)" />
       <polyline
-        points="20,25 32,32 44,25"
-        stroke="#ffffff"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <line x1="32" y1="32" x2="32" y2="46" stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" />
-      <polygon
-        points="32,18 44,25 44,39 32,46 20,39 20,25"
-        stroke="#ffffff"
-        strokeWidth="1.8"
-        strokeLinejoin="round"
+        points="11.5,20.3 32,32 52.5,20.3"
         fill="none"
+        stroke="var(--accent)"
+        strokeWidth="3.4"
+        strokeLinejoin="round"
       />
+      <line x1="32" y1="32" x2="32" y2="56" stroke="var(--accent)" strokeWidth="3.4" />
     </svg>
   );
 }
@@ -410,7 +404,7 @@ function Icon({
     viewBox: '0 0 24 24',
     fill: filled ? color || 'currentColor' : 'none',
     stroke: color || 'currentColor',
-    strokeWidth: 1.75,
+    strokeWidth: 1.8,
     strokeLinecap: 'round' as const,
     strokeLinejoin: 'round' as const,
   };
@@ -756,7 +750,31 @@ function formatDims(dims?: [number, number, number], family?: string): string {
   return `${fmt(dims[0])}×${fmt(dims[1])}×${fmt(dims[2])} mm`;
 }
 
+/** Âge court pour le pied de carte (charte v2 : « il y a 2 jours · … »). */
+function formatRelativeAge(ms: number): string {
+  if (!ms) return '';
+  const diff = Math.max(0, Date.now() - ms);
+  const day = 86_400_000;
+  if (diff < 3_600_000) return 'il y a moins d’1 h';
+  if (diff < day) return `il y a ${Math.floor(diff / 3_600_000)} h`;
+  const d = Math.floor(diff / day);
+  if (d === 1) return 'hier';
+  if (d < 30) return `il y a ${d} jours`;
+  if (d < 365) return `il y a ${Math.floor(d / 30)} mois`;
+  const y = Math.floor(d / 365);
+  return `il y a ${y} an${y > 1 ? 's' : ''}`;
+}
+
 function formatCardSubtitle(item: ModelItem): string {
+  const age = formatRelativeAge(item.modified_ms);
+  const fam = itemFamily(item);
+  // Pied de carte : âge + dimensions (ou poids) ; le détail complet reste dans l'inspecteur
+  const dims = item.stats && fam !== 'image' ? formatDims(item.stats.dims_mm, fam) : '';
+  const detail = dims || formatCardDetail(item);
+  return age ? `${age} · ${detail}` : detail;
+}
+
+function formatCardDetail(item: ModelItem): string {
   const fam = itemFamily(item);
   if (fam === 'image' && item.stats && item.stats.triangle_count > 0 && item.stats.vertex_count > 0) {
     return `${item.stats.triangle_count}×${item.stats.vertex_count} px · ${formatBytes(item.size_bytes)}`;
@@ -840,11 +858,18 @@ function formatRelativeTime(tsMs: number): string {
   return new Date(tsMs).toLocaleDateString('fr-FR');
 }
 
+const mockPosters = () =>
+  (window as any).__TNSTL_MOCK__ as undefined | { poster: (id: string) => string };
+
 function posterUrl(item: ModelItem, mode: 'auto' | '3d'): string {
+  const m = mockPosters();
+  if (m) return m.poster(item.id);
   return `http://tnstl.localhost/poster?id=${encodeURIComponent(item.id)}&mode=${mode}&v=${item.poster_version}`;
 }
 
 function folderImageUrl(folderId: string, idx: number, ver: number, full = false): string {
+  const m = mockPosters();
+  if (m) return m.poster(folderId);
   return `http://tnstl.localhost/folder-poster?id=${encodeURIComponent(folderId)}&idx=${idx}&mode=${
     full ? 'full' : 'thumb'
   }&v=${ver}`;
@@ -864,7 +889,9 @@ function resolveFolderPosterRef(posterRef: string | null, posterMode: 'auto' | '
   }
   if (parts[0] === 'item' && parts.length >= 3) {
     return {
-      url: `http://tnstl.localhost/poster?id=${encodeURIComponent(parts[1])}&mode=${posterMode}&v=${parts[2]}`,
+      url: mockPosters()
+        ? mockPosters()!.poster(parts[1])
+        : `http://tnstl.localhost/poster?id=${encodeURIComponent(parts[1])}&mode=${posterMode}&v=${parts[2]}`,
       isOwnPoster: false,
     };
   }
@@ -999,10 +1026,47 @@ function App() {
   const cacheTokenRef = useRef<string>('');
   const initialNavDoneRef = useRef<boolean>(false);
 
-  useEffect(() => {
+  // Couleurs de contraste (charte TN v2) : enregistrées + brouillon d'aperçu pendant les Paramètres
+  const [contrast, setContrast] = useState<ContrastSettings>(() => loadContrast());
+  const [settingsOpen, setSettingsOpen] = useState<boolean>(false);
+  const [settingsDraft, setSettingsDraft] = useState<ContrastSettings>(EMPTY_CONTRAST);
+  const [settingsThemeBackup, setSettingsThemeBackup] = useState<'light' | 'dark'>('light');
+  // Ruban d'outils v1 : désactivé par défaut en charte v2, réactivable dans les Paramètres
+  const [showRibbon, setShowRibbon] = useState<boolean>(
+    () => localStorage.getItem('tnstl_show_ribbon') === '1'
+  );
+
+  React.useLayoutEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
     localStorage.setItem('tnstl_theme', theme);
-  }, [theme]);
+    applyThemeVars(theme, settingsOpen ? settingsDraft : contrast);
+  }, [theme, contrast, settingsOpen, settingsDraft]);
+
+  useEffect(() => {
+    localStorage.setItem('tnstl_show_ribbon', showRibbon ? '1' : '0');
+  }, [showRibbon]);
+
+  const openSettings = useCallback(() => {
+    setSettingsDraft(contrast);
+    setSettingsThemeBackup(theme);
+    setSettingsOpen(true);
+  }, [contrast, theme]);
+
+  const cancelSettings = useCallback(() => {
+    setTheme(settingsThemeBackup);
+    setSettingsOpen(false);
+  }, [settingsThemeBackup]);
+
+  const commitSettings = useCallback(() => {
+    const clean: ContrastSettings = {
+      accent: normalizeHex(settingsDraft.accent),
+      accentText: normalizeHex(settingsDraft.accentText),
+      banner: normalizeHex(settingsDraft.banner),
+    };
+    setContrast(clean);
+    saveContrast(clean);
+    setSettingsOpen(false);
+  }, [settingsDraft]);
 
   useEffect(() => {
     localStorage.setItem('tnstl_card_size', String(cardSize));
@@ -2652,72 +2716,26 @@ function App() {
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => e.preventDefault()}
     >
-      {/* ==================== TOPBAR (40px) ==================== */}
+      {/* ==================== BARRE SUPÉRIEURE (charte TN v2, 64 px) ==================== */}
       <header className="topbar">
         <div className="topbar-left">
-          <div className="brand-block">
-            <TNLogo size={22} />
-            <span className="brand-title">TNSTL</span>
-            <span className="brand-subtitle">3D · Laser · CNC</span>
+          <div className="brand-block" title="TNSTL — Bibliothèque 3D, Gravure Laser & CNC">
+            <TNLogo size={40} />
+            <div className="brand-text">
+              <span className="brand-title">TNSTL</span>
+              <span className="brand-subtitle">Bibliothèque 3D · Laser · CNC</span>
+            </div>
           </div>
 
-          <button
-            type="button"
-            className="sync-badge clickable"
-            onClick={() => setNasModalOpen(true)}
-            title="Synchronisation bidirectionnelle & partage multi-postes sur NAS"
-          >
-            <span className="sync-dot" />
-            <span>
-              {networkRootsCount > 0
-                ? `NAS partagé · ${totalConnectedMachines} poste${totalConnectedMachines > 1 ? 's' : ''}`
-                : 'Sync bidirectionnelle'}
-            </span>
-          </button>
+          <span className="topbar-sep" />
 
-          <button
-            type="button"
-            className="nas-pill-btn"
-            onClick={() => setNasModalOpen(true)}
-            title="Configurer le partage NAS et synchroniser plusieurs ordinateurs"
-          >
-            <Icon name="server" size={12} />
-            <span>Multi-postes NAS</span>
-          </button>
-        </div>
-
-        <div className="topbar-center">
-          <div className="search-box">
-            <Icon name="search" size={14} />
-            <input
-              ref={searchInputRef}
-              type="text"
-              className="search-input"
-              placeholder="Rechercher 3D, SVG, DXF, CDR, Laser, G-Code, PDF, Images... (Ctrl+F)"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                className="search-clear"
-                onClick={() => setSearchQuery('')}
-                title="Effacer la recherche"
-              >
-                <Icon name="x" size={13} />
-              </button>
-            )}
-          </div>
-        </div>
-
-        <div className="topbar-right">
-          <div className="segmented" title="Filtrer par famille (3D, Vecteur 2D, Laser/CNC, PDF, Images)">
+          <div className="segmented segmented-lg" title="Filtrer par famille (3D, Vecteur 2D, Laser/CNC, PDF, Images)">
             {(
               [
                 ['all', 'Tous'],
                 ['family:3d', '3D'],
                 ['family:vector', 'Vecteur'],
-                ['family:cnc', 'Laser/CNC'],
+                ['family:cnc', 'Laser / CNC'],
                 ['family:doc', 'PDF'],
                 ['family:image', 'Images'],
               ] as const
@@ -2744,79 +2762,61 @@ function App() {
               );
             })}
           </div>
+        </div>
 
-          <div className="segmented" title="Afficher les affiches ou forcer le rendu géométrique 3D / tracé 2D">
-            <button
-              type="button"
-              className={`seg-btn ${posterMode === 'auto' ? 'active' : ''}`}
-              onClick={() => setPosterMode('auto')}
-            >
-              Affiches
-            </button>
-            <button
-              type="button"
-              className={`seg-btn ${posterMode === '3d' ? 'active' : ''}`}
-              onClick={() => setPosterMode('3d')}
-            >
-              Tracé / 3D
-            </button>
-          </div>
-
-          <div className="zoom-control" title={`Taille des vignettes : ${cardSize} px`}>
-            <Icon name="grid" size={14} />
-            <input
-              type="range"
-              className="zoom-slider"
-              min={128}
-              max={280}
-              step={4}
-              value={cardSize}
-              onChange={(e) => setCardSize(Number(e.target.value))}
-            />
-          </div>
-
-          <select
-            className="select-compact"
-            value={`${sortBy}:${sortAsc ? 'asc' : 'desc'}`}
-            onChange={(e) => {
-              const [sb, dir] = e.target.value.split(':');
-              setSortBy(sb as SortBy);
-              setSortAsc(dir === 'asc');
-            }}
-            title="Ordre de tri"
-          >
-            <option value="name:asc">Nom (A → Z)</option>
-            <option value="name:desc">Nom (Z → A)</option>
-            <option value="date:desc">Récents d’abord</option>
-            <option value="size:desc">Taille (Décroissant)</option>
-            <option value="volume:desc">Volume 3D (Décroissant)</option>
-          </select>
-
+        <div className="topbar-right">
           <button
             type="button"
-            className="icon-btn"
-            onClick={openConfigModal}
-            title="Configuration des applications externes (« Ouvrir... » : Slicer, 3D Builder, Blender...)"
+            className="pill-btn"
+            onClick={() => setNasModalOpen(true)}
+            title="Synchronisation bidirectionnelle & partage multi-postes sur NAS"
           >
-            <Icon name="settings" size={14} />
+            <Icon name="server" size={16} />
+            <span>
+              {networkRootsCount > 0
+                ? `NAS · ${totalConnectedMachines} poste${totalConnectedMachines > 1 ? 's' : ''}`
+                : 'Multi-postes NAS'}
+            </span>
           </button>
-
           <button
             type="button"
-            className="icon-btn"
-            onClick={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
-            title={
-              theme === 'light'
-                ? 'Passer au thème sombre sobre'
-                : 'Passer au thème clair TNBuilder'
-            }
+            className="pill-btn"
+            onClick={handleRescan}
+            title="Réindexer immédiatement les dossiers synchronisés (16 flux parallèles)"
           >
-            <Icon name={theme === 'light' ? 'moon' : 'sun'} size={14} />
+            <Icon name="refresh" size={16} />
+            <span>Actualiser</span>
+          </button>
+          <button
+            type="button"
+            className="pill-btn icon-only"
+            onClick={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
+            title={theme === 'light' ? 'Passer au thème sombre' : 'Passer au thème clair'}
+          >
+            <Icon name={theme === 'light' ? 'moon' : 'sun'} size={16} />
+          </button>
+          <button
+            type="button"
+            className="pill-btn icon-only"
+            onClick={openSettings}
+            title="Paramètres (apparence, couleurs de contraste, applications externes)"
+          >
+            <Icon name="settings" size={16} />
+          </button>
+          <button
+            type="button"
+            className="primary-btn"
+            onClick={handleAddWatchedRoots}
+            title="Synchroniser un dossier local ou NAS en conservant toute sa structure bidirectionnelle"
+          >
+            <Icon name="folder-sync" size={16} />
+            <span>Synchroniser un dossier</span>
           </button>
         </div>
       </header>
 
       {/* ==================== RIBBON (60px) ==================== */}
+      {showRibbon && (
       <div className="ribbon">
         <div className="ribbon-group">
           <div className="ribbon-actions">
@@ -3014,6 +3014,111 @@ function App() {
             </button>
           </div>
           <div className="ribbon-label">Applications & Explorateur</div>
+        </div>
+      </div>
+      )}
+
+      {/* ==================== BANDEAU D'ÉTAT DISCRET (charte TN v2, 34 px) ==================== */}
+      <div className={`status-banner ${contrast.banner ? 'custom' : ''}`}>
+        <div className="banner-meta">
+          {navView === 'folder' && currentFolderInfo
+            ? currentFolderInfo.node.name
+            : navView === 'favorites'
+            ? 'Favoris partagés'
+            : navView === 'untagged'
+            ? 'Sans étiquette'
+            : navView === 'folder_audit'
+            ? 'Nettoyage des dossiers'
+            : navView === 'all'
+            ? 'Tous les modèles'
+            : 'Dossiers racines'}
+          {' · '}
+          {totalMatching.toLocaleString('fr-FR')} fichier{totalMatching > 1 ? 's' : ''}
+          {selectedIds.size > 0 ? ` · ${selectedIds.size} sélectionné${selectedIds.size > 1 ? 's' : ''}` : ''}
+        </div>
+        <div className="banner-center">
+          <span
+            className={`banner-dot ${
+              overview.scan_progress.active || overview.batch_poster_progress.active ? 'busy' : ''
+            }`}
+          />
+          <span className="banner-msg">
+            {overview.scan_progress.active
+              ? `${overview.scan_progress.phase || 'Indexation parallèle NAS'} — ${overview.scan_progress.scanned_dirs.toLocaleString('fr-FR')} dossiers · ${overview.scan_progress.found_models.toLocaleString('fr-FR')} modèles`
+              : overview.batch_poster_progress.active
+              ? `Pré-génération des affiches : ${overview.batch_poster_progress.done.toLocaleString('fr-FR')} / ${overview.batch_poster_progress.total.toLocaleString('fr-FR')}`
+              : statusMsg}
+          </span>
+          {(overview.scan_progress.active || overview.batch_poster_progress.active) && (
+            <span className="banner-progress">
+              <span
+                className={`banner-progress-fill ${
+                  overview.batch_poster_progress.active && overview.batch_poster_progress.total > 0
+                    ? ''
+                    : 'indeterminate'
+                }`}
+                style={
+                  overview.batch_poster_progress.active && overview.batch_poster_progress.total > 0
+                    ? {
+                        width: `${Math.min(
+                          100,
+                          (overview.batch_poster_progress.done /
+                            overview.batch_poster_progress.total) *
+                            100
+                        )}%`,
+                      }
+                    : undefined
+                }
+              />
+            </span>
+          )}
+        </div>
+        <div className="banner-actions">
+          <button
+            type="button"
+            className="banner-btn"
+            disabled={!currentFolderInfo}
+            onClick={() =>
+              currentFolderInfo && handleImportIntoFolder(currentFolderInfo.node.id, true)
+            }
+            title="Copier une arborescence de dossiers externes dans le dossier ouvert"
+          >
+            <Icon name="upload" size={14} />
+            <span>Importer ici</span>
+          </button>
+          <button
+            type="button"
+            className={`banner-btn ${navView === 'folder_audit' ? 'active' : ''}`}
+            disabled={overview.folders.length === 0}
+            onClick={() => openFolderAuditView()}
+            title="Filtrer et supprimer les dossiers vides (0 fichier ou 0 STL/3MF) et repérer les archives .zip/.rar"
+          >
+            <Icon name="filter" size={14} />
+            <span>
+              Dossiers vides
+              {overview.empty_folders_strict_count > 0
+                ? ` (${overview.empty_folders_strict_count})`
+                : overview.empty_folders_no_model_count > 0
+                ? ` (${overview.empty_folders_no_model_count})`
+                : ''}
+            </span>
+          </button>
+          <button
+            type="button"
+            className="banner-btn"
+            disabled={!primaryItem && !currentFolderInfo}
+            onClick={() => {
+              if (primaryItem) {
+                invoke('reveal_in_explorer', { path: primaryItem.path });
+              } else if (currentFolderInfo) {
+                invoke('reveal_folder_in_explorer', { folderId: currentFolderInfo.node.id });
+              }
+            }}
+            title="Afficher dans l'Explorateur Windows"
+          >
+            <Icon name="explorer" size={14} />
+            <span>Explorateur</span>
+          </button>
         </div>
       </div>
 
@@ -3287,6 +3392,79 @@ function App() {
 
         {/* ---------- CENTER STAGE: BREADCRUMBS, NAS BANNER, SUBFOLDERS & VIRTUALIZED POSTER GRID ---------- */}
         <main className="viewport-stage">
+          <div className="canvas-toolbar">
+            <div className="search-box">
+              <span className="search-icon">
+                <Icon name="search" size={16} />
+              </span>
+              <input
+                ref={searchInputRef}
+                type="text"
+                className="search-input"
+                placeholder="Rechercher (Ctrl+F) — 3D, SVG, DXF, CDR, LightBurn, G-Code, PDF, images…"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  className="search-clear"
+                  onClick={() => setSearchQuery('')}
+                  title="Effacer la recherche"
+                >
+                  <Icon name="x" size={14} />
+                </button>
+              )}
+            </div>
+
+            <select
+              className="select-lg"
+              value={`${sortBy}:${sortAsc ? 'asc' : 'desc'}`}
+              onChange={(e) => {
+                const [sb, dir] = e.target.value.split(':');
+                setSortBy(sb as SortBy);
+                setSortAsc(dir === 'asc');
+              }}
+              title="Ordre de tri"
+            >
+              <option value="name:asc">Nom (A → Z)</option>
+              <option value="name:desc">Nom (Z → A)</option>
+              <option value="date:desc">Récents d’abord</option>
+              <option value="size:desc">Taille (décroissant)</option>
+              <option value="volume:desc">Volume 3D (décroissant)</option>
+            </select>
+
+            <div className="segmented" title="Afficher les affiches ou forcer le rendu géométrique 3D / tracé 2D">
+              <button
+                type="button"
+                className={`seg-btn ${posterMode === 'auto' ? 'active' : ''}`}
+                onClick={() => setPosterMode('auto')}
+              >
+                Affiches
+              </button>
+              <button
+                type="button"
+                className={`seg-btn ${posterMode === '3d' ? 'active' : ''}`}
+                onClick={() => setPosterMode('3d')}
+              >
+                Tracé / 3D
+              </button>
+            </div>
+
+            <div className="zoom-control" title={`Taille des vignettes : ${cardSize} px`}>
+              <Icon name="grid" size={16} />
+              <input
+                type="range"
+                className="zoom-slider"
+                min={128}
+                max={280}
+                step={4}
+                value={cardSize}
+                onChange={(e) => setCardSize(Number(e.target.value))}
+              />
+            </div>
+          </div>
+
           <div className="stage-header">
             <div className="breadcrumbs">
               <button
@@ -3558,8 +3736,7 @@ function App() {
             </div>
           )}
 
-          {/* Non-blocking Live Parallel NAS Indexing Progress Banner */}
-          {overview.scan_progress.active && (
+          {showRibbon && overview.scan_progress.active && (
             <div className="scan-banner">
               <div className="scan-banner-left">
                 <span className="scan-spinner" />
@@ -4239,9 +4416,11 @@ function App() {
           </div>
 
           {/* Multi-selection Floating Context Bar (`context-popup`) */}
-          {selectedIds.size > 1 && (
+          {(selectedIds.size > 1 || (!showRibbon && selectedIds.size === 1)) && (
             <div className="context-popup">
-              <span className="context-count">{selectedIds.size} sélectionnés</span>
+              <span className="context-count">
+                {selectedIds.size > 1 ? `${selectedIds.size} sélectionnés` : '1 sélectionné'}
+              </span>
               <button
                 type="button"
                 className="btn-sm primary"
@@ -4256,10 +4435,21 @@ function App() {
               <button
                 type="button"
                 className="btn-sm"
-                onClick={() => handleToggleFavorite(selectedArray, true)}
+                onClick={() =>
+                  handleToggleFavorite(
+                    selectedArray,
+                    selectedIds.size === 1 && primaryItem ? !primaryItem.favorite : true
+                  )
+                }
               >
-                <Icon name="star" size={13} filled />
-                <span>Favoris</span>
+                <Icon
+                  name="star"
+                  size={13}
+                  filled={selectedIds.size > 1 || Boolean(primaryItem?.favorite)}
+                />
+                <span>
+                  {selectedIds.size === 1 && primaryItem?.favorite ? 'Retirer des favoris' : 'Favori'}
+                </span>
               </button>
               <button
                 type="button"
@@ -4730,23 +4920,6 @@ function App() {
           )}
         </div>
 
-        <div className="status-center">
-          {overview.scan_progress.active ? (
-            <span className="status-msg">
-              Indexation NAS : {overview.scan_progress.scanned_dirs.toLocaleString('fr-FR')}{' '}
-              dossiers · {overview.scan_progress.found_models.toLocaleString('fr-FR')} modèles...
-            </span>
-          ) : overview.batch_poster_progress.active ? (
-            <span className="status-msg">
-              Pré-génération affiches NAS :{' '}
-              {overview.batch_poster_progress.done.toLocaleString('fr-FR')} /{' '}
-              {overview.batch_poster_progress.total.toLocaleString('fr-FR')}
-            </span>
-          ) : (
-            <span className="status-msg">{statusMsg}</span>
-          )}
-        </div>
-
         <div className="status-right">
           {selectedIds.size > 0 && <span>{selectedIds.size} sélectionné(s)</span>}
           <span>Poste : {overview.machine_name || 'Local'} · Espace : 3D · F2 : Renommer</span>
@@ -5190,6 +5363,24 @@ function App() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* ==================== PARAMÈTRES (charte TN v2) ==================== */}
+      {settingsOpen && (
+        <SettingsDialog
+          theme={theme}
+          onThemeChange={setTheme}
+          draft={settingsDraft}
+          onDraftChange={setSettingsDraft}
+          showRibbon={showRibbon}
+          onShowRibbonChange={setShowRibbon}
+          onOpenExternalApps={() => {
+            commitSettings();
+            openConfigModal();
+          }}
+          onCancel={cancelSettings}
+          onSave={commitSettings}
+        />
       )}
 
       {/* ==================== NEW SUBFOLDER MODAL ==================== */}
@@ -5694,4 +5885,12 @@ function App() {
   );
 }
 
-createRoot(document.getElementById('root')!).render(<App />);
+async function boot() {
+  // Démo navigateur (`npm run dev` hors Tauri) : moteur simulé, jamais présent dans l'exe publié.
+  if (import.meta.env.DEV && !(window as any).__TAURI_INTERNALS__) {
+    await import('./dev-mock');
+  }
+  createRoot(document.getElementById('root')!).render(<App />);
+}
+
+void boot();

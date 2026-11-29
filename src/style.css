@@ -1,50 +1,69 @@
 :root,
 [data-theme="light"] {
+  /* Charte TN v2 « TN Bibliothèque » — voir C:\Dev\TN-STYLE.md */
   --bg: #eef1f5;
   --panel: #ffffff;
   --panel-alt: #f5f7fa;
-  --panel-hover: #eaeef4;
-  --panel-active: #e2eaf6;
+  --panel-hover: #f0f2f5;
+  --panel-active: #e3e7ed;
   --text: #1c2430;
   --muted: #5c6878;
-  --border: #d4dce6;
-  --border-strong: #b8c4d4;
+  --border: #e3e8ef;
+  --border-strong: #cfd7e2;
+  --pill: #f0f2f5;
+  --pill-hover: #e3e7ed;
   --accent: #0f62fe;
-  --accent-hover: #0043ce;
-  --accent-soft: #e0edff;
+  --accent-hover: #0c50d0;
+  --accent-soft: #e2ecff;
+  --accent-text: #ffffff;
   --technapa: #ea670c;
   --success: #198038;
   --success-soft: #defbe6;
+  --warning: #ea670c;
   --danger: #da1e28;
   --danger-soft: #fff1f1;
-  --shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.05);
-  --shadow-md: 0 4px 14px rgba(16, 24, 40, 0.10);
-  --shadow-lg: 0 12px 32px rgba(16, 24, 40, 0.18);
-  --poster-bg: #f3f6fa;
+  --shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.04);
+  --shadow-md: 0 4px 14px rgba(16, 24, 40, 0.08);
+  --shadow-lg: 0 12px 32px rgba(16, 24, 40, 0.16);
+  --poster-bg: #f5f7fa;
+  --banner: #f5f7fa;
+  --banner-text: #1c2430;
+  --banner-muted: #5c6878;
+  --banner-border: #e3e8ef;
+  --banner-btn-hover: #d8d9dc;
 }
 
 [data-theme="dark"] {
   --bg: #16191e;
   --panel: #20252d;
-  --panel-alt: #1a1e25;
-  --panel-hover: #282f3a;
-  --panel-active: #263246;
-  --text: #e6ebf2;
-  --muted: #93a0b4;
-  --border: #2e3643;
+  --panel-alt: #1b1f26;
+  --panel-hover: #2a303a;
+  --panel-active: #353c48;
+  --text: #e6ecf5;
+  --muted: #94a3b8;
+  --border: #2e3744;
   --border-strong: #404b5c;
+  --pill: #2a303a;
+  --pill-hover: #353c48;
   --accent: #3b82f6;
-  --accent-hover: #2563eb;
-  --accent-soft: rgba(59, 130, 246, 0.18);
+  --accent-hover: #3472d8;
+  --accent-soft: #283d5f;
+  --accent-text: #ffffff;
   --technapa: #ea670c;
-  --success: #24a148;
-  --success-soft: rgba(36, 161, 72, 0.18);
-  --danger: #fa4d56;
-  --danger-soft: rgba(250, 77, 86, 0.16);
+  --success: #22c55e;
+  --success-soft: rgba(34, 197, 94, 0.16);
+  --warning: #f97316;
+  --danger: #ef4444;
+  --danger-soft: rgba(239, 68, 68, 0.16);
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
-  --shadow-md: 0 6px 18px rgba(0, 0, 0, 0.38);
-  --shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.55);
-  --poster-bg: #181c23;
+  --shadow-md: 0 6px 18px rgba(0, 0, 0, 0.32);
+  --shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.5);
+  --poster-bg: #1b1f26;
+  --banner: #1b1f26;
+  --banner-text: #e6ecf5;
+  --banner-muted: #94a3b8;
+  --banner-border: #2e3744;
+  --banner-btn-hover: #383c42;
 }
 
 *,
@@ -61,7 +80,7 @@ body,
   width: 100%;
   height: 100%;
   overflow: hidden;
-  font: 12px/1.35 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+  font: 12.5px/1.4 'Segoe UI Variable Text', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
   color: var(--text);
   background: var(--bg);
   user-select: none;
