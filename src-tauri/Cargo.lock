@@ -4021,6 +4021,8 @@ dependencies = [
  "tauri-build",
  "trash",
  "walkdir",
+ "windows",
+ "windows-core",
  "zip",
 ]
 

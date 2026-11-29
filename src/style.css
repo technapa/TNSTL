@@ -1506,6 +1506,23 @@ textarea {
   border-radius: 4px;
   box-shadow: var(--shadow-md);
   transform: translate(12px, 12px);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.drag-ghost-sub {
+  font-size: 10px;
+  font-weight: 500;
+  opacity: 0.88;
+}
+
+.drag-out-handle {
+  cursor: grab !important;
+}
+
+.drag-out-handle:active {
+  cursor: grabbing !important;
 }
 
 .external-drop-banner {

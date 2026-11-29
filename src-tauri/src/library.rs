@@ -1078,13 +1078,13 @@ impl LibraryManager {
                 rs.dirs.iter().chain(extra_empty_dirs.iter()).collect();
             all_dirs.sort_by(|a, b| a.rel_dir.cmp(&b.rel_dir));
 
-            // Identify folders whose subtree contains non-image assets so explicit cover/kit posters
+            // Identify folders whose subtree contains non-image, non-PDF assets so explicit cover/kit posters
             // (`cover.jpg`, `<FolderName>.jpg`) act as folder posters without duplicating as engraving items,
             // while standalone images and pure image folders are indexed as first-class `"image"` items!
             let mut dirs_with_models_in_subtree: HashSet<String> =
                 HashSet::with_capacity(all_dirs.len());
             for d in &all_dirs {
-                if !d.models.is_empty() {
+                if d.models.iter().any(|m| m.ext != "pdf") {
                     dirs_with_models_in_subtree.insert(d.rel_dir.clone());
                     let mut cur = d.rel_dir.as_str();
                     while let Some(slash) = cur.rfind('/') {
@@ -1152,7 +1152,11 @@ impl LibraryManager {
                             .or_insert((iname.as_str(), *imtime));
                     }
                 }
-                let sole_folder_img: Option<(&str, u64)> = if d.models.len() == 1
+                let mut claimed_images_lower: HashSet<String> = HashSet::new();
+                let mut first_3d_item_ref: Option<String> = None;
+                let mut first_item_ref: Option<String> = None;
+                let non_pdf_model_count = d.models.iter().filter(|m| m.ext != "pdf").count();
+                let sole_folder_img: Option<(&str, u64)> = if non_pdf_model_count == 1
                     && !d.images.is_empty()
                     && is_folder_cover_image_name(&folder_name, &d.images[0].0)
                 {
@@ -1160,9 +1164,6 @@ impl LibraryManager {
                 } else {
                     None
                 };
-
-                let mut claimed_images_lower: HashSet<String> = HashSet::new();
-                let mut first_item_ref: Option<String> = None;
 
                 for m in &d.models {
                     let full_model_path = format!("{}\\{}", full_dir_str, m.file_name);
@@ -1181,12 +1182,16 @@ impl LibraryManager {
                     };
                     let rel_key_low = norm_rel_key(&rel_key);
 
-                    let sidecar_hit = img_by_stem
-                        .get(&stem_low)
-                        .or_else(|| img_by_stem.get(&format!("{}.poster", stem_low)))
-                        .or_else(|| img_by_stem.get(&format!("{}.thumb", stem_low)))
-                        .copied()
-                        .or(sole_folder_img);
+                    let sidecar_hit = if m.ext == "pdf" {
+                        None
+                    } else {
+                        img_by_stem
+                            .get(&stem_low)
+                            .or_else(|| img_by_stem.get(&format!("{}.poster", stem_low)))
+                            .or_else(|| img_by_stem.get(&format!("{}.thumb", stem_low)))
+                            .copied()
+                            .or(sole_folder_img)
+                    };
 
                     if let Some((sname, _)) = sidecar_hit {
                         claimed_images_lower.insert(sname.to_lowercase());
@@ -1232,8 +1237,14 @@ impl LibraryManager {
                     if has_sidecar || m.poster_cached || ext_str == "svg" {
                         root_posters_ready += 1;
                     }
-                    if first_item_ref.is_none() {
-                        first_item_ref = Some(format!("item:{}:{}", item_id, poster_ver));
+                    if ext_str != "pdf" {
+                        let ref_str = format!("item:{}:{}", item_id, poster_ver);
+                        if fam_str == "3d" && first_3d_item_ref.is_none() {
+                            first_3d_item_ref = Some(ref_str.clone());
+                        }
+                        if first_item_ref.is_none() {
+                            first_item_ref = Some(ref_str);
+                        }
                     }
 
                     let meta = rs
@@ -1308,14 +1319,17 @@ impl LibraryManager {
                 }
 
                 // Index standalone engraving images (`.jpg`, `.png`, `.webp`, `.bmp`):
-                // - In pure 3D print folders (containing only `.stl`/`.3mf` files), accompanying photos/renders
-                //   remain clean folder posters & gallery previews (zero clutter on 3D kit libraries).
+                // - In pure 3D print folders (containing only `.stl`/`.3mf` files, ignoring accompanying `.pdf` notices),
+                //   accompanying photos/renders remain clean folder posters & gallery previews (zero clutter on 3D kit libraries).
                 // - In pure image folders, Laser/Vector/CNC folders, or folders without direct 3D models,
                 //   all unclaimed non-cover images are indexed as first-class `"image"` items!
-                let dir_is_pure_3d_kit = !d.models.is_empty()
+                let dir_is_pure_3d_kit = d
+                    .models
+                    .iter()
+                    .any(|m| matches!(m.ext.as_str(), "stl" | "3mf"))
                     && d.models
                         .iter()
-                        .all(|m| matches!(m.ext.as_str(), "stl" | "3mf"));
+                        .all(|m| matches!(m.ext.as_str(), "stl" | "3mf" | "pdf"));
                 let mut emitted_image_items = 0u32;
                 for (iname, imtime, isize) in &d.images {
                     if dir_is_pure_3d_kit {
@@ -1416,11 +1430,12 @@ impl LibraryManager {
                     });
                 }
 
-                // Prefer folder's own image (`alan-wake.jpg`, `Animal Crossing Diorama.jpg`) for the folder poster!
+                // Prefer folder's own image (`alan-wake.jpg`, `Animal Crossing Diorama.jpg`) for the folder poster,
+                // then a 3D model (`stl`/`3mf`), then another non-PDF item (NEVER a `.pdf`!).
                 let own_poster_ref = if !d.images.is_empty() {
                     Some(format!("fimg:{}:{}", fid, d.images[0].1.max(1)))
                 } else {
-                    first_item_ref
+                    first_3d_item_ref.or(first_item_ref)
                 };
 
                 let direct_count = (d.models.len() as u32).saturating_add(emitted_image_items);
@@ -2464,6 +2479,15 @@ impl LibraryManager {
                             .roots
                             .clone();
                         mgr.spawn_parallel_crawl(roots, true, Some(app.clone()));
+                    }
+                }
+
+                // 1b. Every 500ms: check if a second TNSTL instance forwarded CLI paths before exiting!
+                if tick % 2 == 0 {
+                    let forwarded = crate::win_drag_single::take_forwarded_args_file();
+                    if !forwarded.is_empty() {
+                        let _ = mgr.add_watched_roots(forwarded, Some(app.clone()));
+                        let _ = app.emit("overview-updated", mgr.current_overview());
                     }
                 }
 

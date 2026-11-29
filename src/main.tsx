@@ -265,6 +265,7 @@ interface FlatFolderInfo {
 interface InternalDragState {
   kind: 'items' | 'folder';
   ids: string[];
+  paths?: string[];
   label: string;
   startX: number;
   startY: number;
@@ -712,6 +713,14 @@ function Icon({
           <polyline points="14 2 14 8 20 8" />
           <line x1="16" y1="13" x2="8" y2="13" />
           <line x1="16" y1="17" x2="8" y2="17" />
+        </svg>
+      );
+    case 'drag-out':
+      return (
+        <svg {...props}>
+          <path d="M14 3h7v7" />
+          <line x1="10" y1="14" x2="21" y2="3" />
+          <rect x="3" y="8" width="13" height="13" rx="2" />
         </svg>
       );
     default:
@@ -1557,6 +1566,8 @@ function App() {
     });
   }, []);
 
+  const isSelfDraggingRef = useRef<boolean>(false);
+
   // External Windows Explorer Drag & Drop (`onDragDropEvent`)
   useEffect(() => {
     const unlistenPromise = getCurrentWebview().onDragDropEvent(async (event) => {
@@ -1567,12 +1578,14 @@ function App() {
         const cssY = payload.position.y / dpr;
         const el = document.elementFromPoint(cssX, cssY) as HTMLElement | null;
 
-        const itemEl = el?.closest('[data-drop-item-id]') as HTMLElement | null;
-        if (itemEl) {
-          const iid = itemEl.getAttribute('data-drop-item-id')!;
-          const it = itemsByIdRef.current.get(iid);
-          setExtDragTarget({ kind: 'item', id: iid, name: it?.name || 'Modèle' });
-          return;
+        if (!isSelfDraggingRef.current) {
+          const itemEl = el?.closest('[data-drop-item-id]') as HTMLElement | null;
+          if (itemEl) {
+            const iid = itemEl.getAttribute('data-drop-item-id')!;
+            const it = itemsByIdRef.current.get(iid);
+            setExtDragTarget({ kind: 'item', id: iid, name: it?.name || 'Modèle' });
+            return;
+          }
         }
 
         const folderEl = el?.closest('[data-drop-folder-id]') as HTMLElement | null;
@@ -1580,6 +1593,11 @@ function App() {
           const fid = folderEl.getAttribute('data-drop-folder-id')!;
           const fn = folderIndexRef.current.map.get(fid)?.node;
           setExtDragTarget({ kind: 'folder', id: fid, name: fn?.name || 'Dossier' });
+          return;
+        }
+
+        if (isSelfDraggingRef.current) {
+          setExtDragTarget(null);
           return;
         }
 
@@ -1592,7 +1610,9 @@ function App() {
         const cssY = payload.position.y / dpr;
         const el = document.elementFromPoint(cssX, cssY) as HTMLElement | null;
 
-        const itemEl = el?.closest('[data-drop-item-id]') as HTMLElement | null;
+        const itemEl = !isSelfDraggingRef.current
+          ? (el?.closest('[data-drop-item-id]') as HTMLElement | null)
+          : null;
         const folderEl = el?.closest('[data-drop-folder-id]') as HTMLElement | null;
 
         const targetItemId = itemEl ? itemEl.getAttribute('data-drop-item-id') : null;
@@ -1600,15 +1620,18 @@ function App() {
 
         setExtDragTarget(null);
         if (!payload.paths || payload.paths.length === 0) return;
+        if (isSelfDraggingRef.current && !targetFolderId) return;
 
         try {
-          setStatusMsg('Montage instantané du dossier / NAS...');
+          if (!isSelfDraggingRef.current) {
+            setStatusMsg('Montage instantané du dossier / NAS...');
+          }
           const res = await invoke<RawActionResult>('handle_external_drop', {
             paths: payload.paths,
             targetFolderId,
             targetItemId,
           });
-          applyOverview(res.overview, res.message);
+          applyOverview(res.overview, res.message || undefined);
           if (res.focus_folder_id) {
             setNavView('folder');
             setSelectedFolderId(res.focus_folder_id);
@@ -1628,12 +1651,48 @@ function App() {
     };
   }, [applyOverview]);
 
-  // Internal Pointer Drag-and-Drop (move selected models or subfolders into any target folder on disk/NAS!)
+  // Launch native Windows OLE file drag (`CF_HDROP`) to external applications (PrusaSlicer, Bambu Studio, Explorer, LightBurn...)
+  const startNativeExternalDrag = useCallback((paths: string[]) => {
+    if (paths.length === 0) return;
+    setInternalDrag(null);
+    isSelfDraggingRef.current = true;
+    invoke<string>('start_external_file_drag', { paths })
+      .then((msg) => {
+        isSelfDraggingRef.current = false;
+        setExtDragTarget(null);
+        if (msg) setStatusMsg(msg);
+      })
+      .catch((err) => {
+        isSelfDraggingRef.current = false;
+        setExtDragTarget(null);
+        setStatusMsg(`Glisser-déposer externe impossible : ${String(err)}`);
+      });
+  }, []);
+
+  // Pointer Drag-and-Drop:
+  // - Dragging a model card starts a real Windows OLE file drag (`DoDragDrop` / `CF_HDROP`) immediately on 5px movement
+  //   so you can drag the STL image straight into PrusaSlicer, Bambu Studio, OrcaSlicer, Windows Explorer, OR onto any folder inside TNSTL!
+  // - Dragging a folder uses the internal folder move handler.
   useEffect(() => {
     if (!internalDrag) return;
 
+    let promotedToExternal = false;
+
     const onMove = (e: PointerEvent) => {
+      if (promotedToExternal) return;
       const dist = Math.hypot(e.clientX - internalDrag.startX, e.clientY - internalDrag.startY);
+
+      if (
+        internalDrag.kind === 'items' &&
+        dist >= 5 &&
+        internalDrag.paths &&
+        internalDrag.paths.length > 0
+      ) {
+        promotedToExternal = true;
+        startNativeExternalDrag(internalDrag.paths);
+        return;
+      }
+
       const active = internalDrag.active || dist >= 6;
       let hoverFolderId: string | null = null;
       if (active) {
@@ -1649,18 +1708,13 @@ function App() {
     };
 
     const onUp = async () => {
+      if (promotedToExternal) return;
       const drag = internalDrag;
       setInternalDrag(null);
       if (!drag.active || !drag.hoverFolderId) return;
 
       try {
-        if (drag.kind === 'items') {
-          const res = await invoke<RawActionResult>('move_items_to_folder', {
-            itemIds: drag.ids,
-            targetFolderId: drag.hoverFolderId,
-          });
-          applyOverview(res.overview, res.message);
-        } else if (drag.kind === 'folder' && drag.ids[0] !== drag.hoverFolderId) {
+        if (drag.kind === 'folder' && drag.ids[0] !== drag.hoverFolderId) {
           const res = await invoke<RawActionResult>('move_folder', {
             folderId: drag.ids[0],
             targetParentId: drag.hoverFolderId,
@@ -1681,7 +1735,7 @@ function App() {
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
     };
-  }, [internalDrag, applyOverview]);
+  }, [internalDrag, applyOverview, startNativeExternalDrag]);
 
   // ======================= ACTIONS =======================
 
@@ -2429,9 +2483,14 @@ function App() {
               const dragIds = selectedIds.has(item.id)
                 ? Array.from(selectedIds)
                 : [item.id];
+              const dragPaths = dragIds
+                .map((id) => itemsById.get(id)?.path)
+                .filter((p): p is string => Boolean(p));
+              if (dragPaths.length === 0) dragPaths.push(item.path);
               setInternalDrag({
                 kind: 'items',
                 ids: dragIds,
+                paths: dragPaths,
                 label:
                   dragIds.length > 1
                     ? `${dragIds.length} modèles sélectionnés`
@@ -2452,6 +2511,7 @@ function App() {
                 }`}
                 src={posterUrl(item, posterMode)}
                 alt={item.name}
+                draggable={false}
                 loading="lazy"
                 decoding="async"
               />
@@ -5610,7 +5670,12 @@ function App() {
           className="drag-ghost"
           style={{ left: `${internalDrag.x}px`, top: `${internalDrag.y}px` }}
         >
-          {internalDrag.label}
+          <span>{internalDrag.label}</span>
+          {internalDrag.kind === 'items' && !internalDrag.hoverFolderId && (
+            <span className="drag-ghost-sub">
+              Tirer vers un dossier ou hors de la fenêtre (Slicer / Explorateur)
+            </span>
+          )}
         </div>
       )}
 
@@ -5619,7 +5684,9 @@ function App() {
           {extDragTarget.kind === 'item'
             ? `Déposer l’image pour définir l’affiche de « ${extDragTarget.name} » sur le disque / NAS`
             : extDragTarget.kind === 'folder'
-            ? `Déposer pour importer dans le dossier « ${extDragTarget.name} » (structure conservée)`
+            ? isSelfDraggingRef.current
+              ? `Déposer pour déplacer vers le dossier « ${extDragTarget.name} »`
+              : `Déposer pour importer dans le dossier « ${extDragTarget.name} » (structure conservée)`
             : 'Déposer un dossier local, un partage NAS ou un fichier .tnstl-nas (montage instantané)'}
         </div>
       )}

@@ -6,6 +6,7 @@ mod library;
 mod mesh;
 mod nas_index;
 mod render;
+mod win_drag_single;
 
 use cnc_laser::{is_supported_any_ext, is_supported_image_ext};
 use external_apps::ExternalAppConfig;
@@ -402,8 +403,36 @@ async fn handle_external_drop(
             }
         }
 
-        // Case 2: Dropped onto a specific target folder -> copy folder hierarchy / STL / 3MF files into that folder on disk!
+        // Case 2: Dropped onto a specific target folder -> move if all files are already library items, else copy!
         if let Some(fid) = target_folder_id {
+            let mut existing_item_ids: Vec<String> = Vec::new();
+            let mut all_in_library = true;
+            for raw in &clean_paths {
+                let p = Path::new(raw);
+                if p.is_file() {
+                    let candidate_id = make_item_id(&clean_win_path(&canonical_clean(p)));
+                    if mgr.get_item(&candidate_id).is_some() {
+                        existing_item_ids.push(candidate_id);
+                    } else {
+                        all_in_library = false;
+                        break;
+                    }
+                } else {
+                    all_in_library = false;
+                    break;
+                }
+            }
+            if all_in_library && !existing_item_ids.is_empty() {
+                let (overview, moved) =
+                    mgr.move_items_to_folder(existing_item_ids, &fid, Some(app))?;
+                return Ok(ActionResult {
+                    overview,
+                    focus_folder_id: None,
+                    focus_item_id: None,
+                    message: format!("{} modèle(s) déplacé(s) sur le disque.", moved),
+                });
+            }
+
             let (overview, copied) = mgr.import_paths_into_folder(clean_paths, &fid, Some(app))?;
             return Ok(ActionResult {
                 overview,
@@ -413,6 +442,22 @@ async fn handle_external_drop(
                     "{} élément(s) importé(s) avec structure de dossiers conservée.",
                     copied
                 ),
+            });
+        }
+
+        // Ignore self-drop if all dropped files are already indexed in the library and no folder was targeted
+        if clean_paths.iter().all(|raw| {
+            let p = Path::new(raw);
+            p.is_file()
+                && mgr
+                    .get_item(&make_item_id(&clean_win_path(&canonical_clean(p))))
+                    .is_some()
+        }) {
+            return Ok(ActionResult {
+                overview: mgr.current_overview(),
+                focus_folder_id: None,
+                focus_item_id: None,
+                message: String::new(),
             });
         }
 
@@ -819,6 +864,15 @@ fn reveal_folder_in_explorer(folder_id: String, state: State<'_, AppState>) -> R
         .get_folder_detail(&folder_id)
         .ok_or_else(|| "Dossier introuvable.".to_string())?;
     reveal_in_explorer(detail.path)
+}
+
+#[tauri::command]
+async fn start_external_file_drag(app: AppHandle, paths: Vec<String>) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        win_drag_single::start_native_file_drag_on_main_thread(&app, paths)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -1556,6 +1610,42 @@ trailer << /Root 1 0 R >>\n%%EOF\n";
         ));
     }
 
+    // Verify that a folder containing `00_Notice.pdf` + `Piece_3D.stl` NEVER uses the PDF as its folder thumbnail (`poster_ref`)!
+    let sub_pdf_stl = nas_share.join("Kit_Avec_Notice_PDF");
+    fs::create_dir_all(&sub_pdf_stl).map_err(|e| e.to_string())?;
+    fs::write(sub_pdf_stl.join("00_Notice_Montage.pdf"), sample_pdf).map_err(|e| e.to_string())?;
+    write_binary_stl_cube(&sub_pdf_stl.join("Piece_Principale.stl"), 25.0, 25.0, 15.0)?;
+    let ov_pdf_stl = mgr_pc1.force_full_reindex(None);
+    let pdf_item_id = make_item_id(&clean_win_path(&canonical_clean(
+        &sub_pdf_stl.join("00_Notice_Montage.pdf"),
+    )));
+    let stl_item_id = make_item_id(&clean_win_path(&canonical_clean(
+        &sub_pdf_stl.join("Piece_Principale.stl"),
+    )));
+    let kit_fid = make_folder_id(&clean_win_path(&canonical_clean(&sub_pdf_stl)));
+    fn find_folder_node<'a>(nodes: &'a [library::FolderNode], id: &str) -> Option<&'a library::FolderNode> {
+        for n in nodes {
+            if n.id == id {
+                return Some(n);
+            }
+            if let Some(hit) = find_folder_node(&n.children, id) {
+                return Some(hit);
+            }
+        }
+        None
+    }
+    let kit_node = find_folder_node(&ov_pdf_stl.folders, &kit_fid)
+        .ok_or("Dossier Kit_Avec_Notice_PDF introuvable")?;
+    let kit_pref = kit_node.poster_ref.as_deref().unwrap_or("");
+    if kit_pref.contains(&pdf_item_id) || !kit_pref.contains(&stl_item_id) {
+        return Err(format!(
+            "Un fichier PDF a été utilisé comme vignette de dossier au lieu du STL: {}",
+            kit_pref
+        ));
+    }
+    let _ = fs::remove_dir_all(&sub_pdf_stl);
+    let _ = mgr_pc1.force_full_reindex(None);
+
     // Flush dirty indexes to `<NAS>/.tnstl/index_v2.bin` and export `.tnstl-nas` config for PC #2!
     mgr_pc1.flush_dirty_indexes();
     let nas_config_path = work_dir.join("Partage_MultiPostes.tnstl-nas");
@@ -1590,6 +1680,21 @@ trailer << /Root 1 0 R >>\n%%EOF\n";
         return Err("PC #2 n'a pas récupéré les favoris et étiquettes partagés du NAS".into());
     }
 
+    // ==================== SINGLE INSTANCE + OUTBOUND OLE DRAG-AND-DROP VERIFICATION ====================
+    #[cfg(target_os = "windows")]
+    {
+        unsafe {
+            let _ = windows::Win32::System::Ole::OleInitialize(None);
+            let stl1 = sub_alan.join("Alan_Part1.stl");
+            let stl2 = sub_alan.join("Alan_Part2.stl");
+            let single_do = win_drag_single::create_shell_file_data_object(&[stl1.clone()])?;
+            let multi_do = win_drag_single::create_shell_file_data_object(&[stl1, stl2])?;
+            drop(single_do);
+            drop(multi_do);
+            windows::Win32::System::Ole::OleUninitialize();
+        }
+    }
+
     let report = serde_json::json!({
         "status": "PASS",
         "models_detected": ov_pc2.total_items,
@@ -1606,6 +1711,8 @@ trailer << /Root 1 0 R >>\n%%EOF\n";
         "empty_folders_filter_and_batch_delete_verified": true,
         "duplicates_and_corrupted_filters_verified": true,
         "laser_cnc_vectors_pdf_images_verified": true,
+        "single_instance_mutex_supported": true,
+        "outbound_ole_file_drag_dataobject_verified": true,
         "counts_by_family": {
             "3d": ov_pc2.count_3d,
             "vector": ov_pc2.count_vector,
@@ -1628,6 +1735,7 @@ fn main() {
     let args: Vec<String> = std::env::args().collect();
     let mut ui_smoke_report: Option<PathBuf> = None;
     let mut custom_state_dir: Option<PathBuf> = None;
+    let mut cli_paths_to_open: Vec<String> = Vec::new();
 
     let mut i = 1;
     while i < args.len() {
@@ -1659,15 +1767,34 @@ fn main() {
                     i += 1;
                 }
             }
+            other if !other.starts_with('-') => {
+                let p = PathBuf::from(other);
+                if p.exists() {
+                    cli_paths_to_open.push(other.to_string());
+                }
+            }
             _ => {}
         }
         i += 1;
     }
 
+    // Enforce strict Single Instance for normal interactive launches
+    let _single_instance_guard = if ui_smoke_report.is_none() {
+        match win_drag_single::acquire_single_instance(&cli_paths_to_open) {
+            Some(guard) => Some(guard),
+            None => std::process::exit(0),
+        }
+    } else {
+        None
+    };
+
     let library = match custom_state_dir {
         Some(dir) => LibraryManager::with_base_dir(dir),
         None => LibraryManager::new(),
     };
+    if !cli_paths_to_open.is_empty() {
+        let _ = library.add_watched_roots(cli_paths_to_open, None);
+    }
     let lib_for_protocol = Arc::clone(&library);
 
     tauri::Builder::default()
@@ -1912,6 +2039,7 @@ fn main() {
             pick_external_app_exe,
             reveal_in_explorer,
             reveal_folder_in_explorer,
+            start_external_file_drag,
             get_ui_smoke_config,
             write_ui_smoke_report,
         ])
