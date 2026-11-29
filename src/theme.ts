@@ -1,5 +1,7 @@
 // Charte TN v2 « TN Bibliothèque » — palette de base et couleurs de contraste personnalisables.
-// Calculs identiques à l'implémentation de référence WPF (C:\Dev\TNComments\App.xaml.cs : ApplyTheme).
+// Calculs repris de l'implémentation de référence WPF (C:\Dev\TNComments\App.xaml.cs : ApplyTheme),
+// avec deux écarts voulus : le texte auto se compare au noir réellement affiché (#16181D),
+// et --accent-fg (accent employé comme couleur de texte) est rapproché du texte jusqu'à 4,5:1.
 
 export type ThemeName = 'light' | 'dark';
 
@@ -140,6 +142,24 @@ export function readableOn(bg: Rgb): Rgb {
   return contrastRatio(bg, WHITE) >= contrastRatio(bg, INK) ? WHITE : INK;
 }
 
+/** Seuil WCAG AA pour du texte courant. */
+export const MIN_TEXT_CONTRAST = 4.5;
+
+/**
+ * Accent utilisé comme couleur de texte (élément actif, liens) : garde la teinte,
+ * mais se rapproche de la couleur du texte du thème jusqu'à 4,5:1 sur chaque fond donné.
+ * Ex. Graphite #262626 en thème sombre devient un gris clair lisible.
+ */
+export function readableAccent(accent: Rgb, backgrounds: Rgb[], text: Rgb): Rgb {
+  const ok = (c: Rgb) => backgrounds.every((b) => contrastRatio(c, b) >= MIN_TEXT_CONTRAST);
+  if (ok(accent)) return accent;
+  for (let t = 0.05; t < 1; t += 0.05) {
+    const c = mix(accent, text, t);
+    if (ok(c)) return c;
+  }
+  return text;
+}
+
 /**
  * Variables CSS finales pour un thème et des couleurs de contraste.
  * Toutes les valeurs sont des « #RRGGBB » (ou « transparent »).
@@ -152,11 +172,13 @@ export function computeThemeVars(theme: ThemeName, s: ContrastSettings): Record<
   const forcedAccentText = parseHex(s.accentText);
   const accentText = forcedAccentText ?? readableOn(accent);
 
+  const soft = mix(panel, accent, isDark ? 0.28 : 0.13);
   const vars: Record<string, string> = {
     '--accent': toHex(accent),
     '--accent-hover': toHex(mix(accent, BLACK, isDark ? 0.12 : 0.18)),
-    '--accent-soft': toHex(mix(panel, accent, isDark ? 0.28 : 0.13)),
+    '--accent-soft': toHex(soft),
     '--accent-text': toHex(accentText),
+    '--accent-fg': toHex(readableAccent(accent, [panel, soft], parseHex(base.text)!)),
   };
 
   const banner = parseHex(s.banner);

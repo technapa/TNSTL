@@ -16,6 +16,7 @@
   --accent-hover: #0c50d0;
   --accent-soft: #e2ecff;
   --accent-text: #ffffff;
+  --accent-fg: #0f62fe;
   --technapa: #ea670c;
   --success: #198038;
   --success-soft: #defbe6;
@@ -49,6 +50,7 @@
   --accent-hover: #3472d8;
   --accent-soft: #283d5f;
   --accent-text: #ffffff;
+  --accent-fg: #60a5fa;
   --technapa: #ea670c;
   --success: #22c55e;
   --success-soft: rgba(34, 197, 94, 0.16);
@@ -206,7 +208,7 @@ textarea {
 
 .search-input:focus {
   background: var(--panel);
-  border-color: var(--accent);
+  border-color: var(--accent-fg);
 }
 
 .search-clear {
@@ -256,7 +258,7 @@ textarea {
 
 .seg-btn.active {
   background: var(--panel);
-  color: var(--accent);
+  color: var(--accent-fg);
   box-shadow: var(--shadow-sm);
 }
 
@@ -269,7 +271,7 @@ textarea {
 
 .zoom-slider {
   width: 78px;
-  accent-color: var(--accent);
+  accent-color: var(--accent-fg);
   cursor: pointer;
 }
 
@@ -285,7 +287,7 @@ textarea {
 }
 
 .select-compact:focus {
-  border-color: var(--accent);
+  border-color: var(--accent-fg);
 }
 
 .icon-btn {
@@ -308,8 +310,8 @@ textarea {
 
 .icon-btn.active {
   background: var(--accent-soft);
-  border-color: var(--accent);
-  color: var(--accent);
+  border-color: var(--accent-fg);
+  color: var(--accent-fg);
 }
 
 /* ==================== RIBBON (60px) ==================== */
@@ -378,8 +380,8 @@ textarea {
 
 .rib-btn.primary {
   background: var(--accent);
-  border-color: var(--accent);
-  color: #ffffff;
+  border-color: var(--accent-fg);
+  color: var(--accent-text);
   font-weight: 600;
 }
 
@@ -473,13 +475,13 @@ textarea {
 
 .nav-row.active {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-fg);
   font-weight: 600;
 }
 
 .nav-row.drop-target {
   background: var(--accent-soft);
-  border-color: var(--accent);
+  border-color: var(--accent-fg);
   box-shadow: inset 0 0 0 1px var(--accent);
 }
 
@@ -502,7 +504,7 @@ textarea {
 
 .nav-row.active .nav-row-count {
   background: var(--panel);
-  color: var(--accent);
+  color: var(--accent-fg);
 }
 
 .tree-chevron {
@@ -576,8 +578,8 @@ textarea {
 
 .tag-filter-pill.active {
   background: var(--accent-soft);
-  border-color: var(--accent);
-  color: var(--accent);
+  border-color: var(--accent-fg);
+  color: var(--accent-fg);
   font-weight: 600;
 }
 
@@ -637,7 +639,7 @@ textarea {
 
 .crumb-btn.drop-target {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-fg);
   outline: 1px solid var(--accent);
 }
 
@@ -714,7 +716,7 @@ textarea {
 }
 
 .subfolder-card.drop-target {
-  border-color: var(--accent);
+  border-color: var(--accent-fg);
   background: var(--accent-soft);
   box-shadow: 0 0 0 1px var(--accent);
 }
@@ -797,7 +799,7 @@ textarea {
 }
 
 .model-card.selected {
-  border-color: var(--accent);
+  border-color: var(--accent-fg);
   box-shadow: 0 0 0 1.5px var(--accent);
 }
 
@@ -1008,7 +1010,7 @@ textarea {
 
 .context-count {
   font-weight: 700;
-  color: var(--accent);
+  color: var(--accent-fg);
   padding-right: 6px;
   border-right: 1px solid var(--border);
 }
@@ -1084,7 +1086,7 @@ textarea {
 }
 
 .insp-input:focus {
-  border-color: var(--accent);
+  border-color: var(--accent-fg);
 }
 
 .ext-suffix {
@@ -1121,8 +1123,8 @@ textarea {
 
 .btn-sm.primary {
   background: var(--accent);
-  border-color: var(--accent);
-  color: #ffffff;
+  border-color: var(--accent-fg);
+  color: var(--accent-text);
   font-weight: 600;
 }
 
@@ -1196,7 +1198,7 @@ textarea {
 }
 
 .notes-area:focus {
-  border-color: var(--accent);
+  border-color: var(--accent-fg);
 }
 
 /* ==================== VIEWER 3D COMPONENT ==================== */
@@ -1290,7 +1292,7 @@ textarea {
 }
 
 .v3d-btn.active {
-  color: var(--accent);
+  color: var(--accent-fg);
   background: var(--accent-soft);
 }
 
@@ -1321,8 +1323,8 @@ textarea {
 
 .v3d-3mf-chip.active {
   background: var(--accent);
-  border-color: var(--accent);
-  color: #ffffff;
+  border-color: var(--accent-fg);
+  color: var(--accent-text);
 }
 
 .v3d-capture-btn {
@@ -1343,8 +1345,8 @@ textarea {
 }
 
 .v3d-capture-btn:hover {
-  border-color: var(--accent);
-  color: var(--accent);
+  border-color: var(--accent-fg);
+  color: var(--accent-fg);
 }
 
 .viewer3d-overlay {
@@ -1519,7 +1521,7 @@ textarea {
   z-index: 120;
   padding: 5px 10px;
   background: var(--accent);
-  color: #ffffff;
+  color: var(--accent-text);
   font-weight: 600;
   font-size: 11.5px;
   border-radius: 4px;
@@ -1551,7 +1553,7 @@ textarea {
   transform: translateX(-50%);
   padding: 7px 16px;
   background: var(--accent);
-  color: #ffffff;
+  color: var(--accent-text);
   font-weight: 600;
   border-radius: 5px;
   box-shadow: var(--shadow-md);
@@ -1577,7 +1579,7 @@ textarea {
   padding: 0 8px;
   font-size: 11px;
   font-weight: 600;
-  color: var(--accent);
+  color: var(--accent-fg);
   background: var(--accent-soft);
   border: 1px solid rgba(15, 98, 254, 0.28);
   border-radius: 3px;
@@ -1585,7 +1587,7 @@ textarea {
 }
 
 .nas-pill-btn:hover {
-  border-color: var(--accent);
+  border-color: var(--accent-fg);
 }
 
 .scan-banner {
@@ -1611,7 +1613,7 @@ textarea {
   width: 12px;
   height: 12px;
   border: 2px solid var(--border-strong);
-  border-top-color: var(--accent);
+  border-top-color: var(--accent-fg);
   border-radius: 50%;
   animation: tnstl-spin 0.75s linear infinite;
   flex-shrink: 0;
@@ -1647,7 +1649,7 @@ textarea {
 }
 
 .folder-poster-card.drop-target {
-  border-color: var(--accent);
+  border-color: var(--accent-fg);
   box-shadow: 0 0 0 1.5px var(--accent);
   background: var(--accent-soft);
 }
@@ -1718,7 +1720,7 @@ textarea {
 }
 
 .folder-gallery-thumb:hover {
-  border-color: var(--accent);
+  border-color: var(--accent-fg);
 }
 
 .folder-gallery-thumb img {
@@ -1825,7 +1827,7 @@ textarea {
   padding: 2px 6px;
   border-radius: 3px;
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-fg);
   white-space: nowrap;
 }
 
@@ -1920,7 +1922,7 @@ textarea {
 
 .open-app-item:hover {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-fg);
 }
 
 .open-app-item-left {
@@ -2021,7 +2023,7 @@ textarea {
   width: 15px;
   height: 15px;
   margin: 0;
-  accent-color: var(--accent);
+  accent-color: var(--accent-fg);
   cursor: pointer;
   flex-shrink: 0;
 }
@@ -2043,7 +2045,7 @@ textarea {
 .app-cfg-name-input:focus,
 .app-cfg-cat-select:focus {
   outline: none;
-  border-color: var(--accent);
+  border-color: var(--accent-fg);
 }
 
 .app-cfg-cat-select {
@@ -2166,13 +2168,13 @@ textarea {
 }
 
 .filter-select:focus {
-  border-color: var(--accent);
+  border-color: var(--accent-fg);
 }
 
 .filter-select.active {
   background: var(--accent-soft);
-  border-color: var(--accent);
-  color: var(--accent);
+  border-color: var(--accent-fg);
+  color: var(--accent-fg);
 }
 
 .filter-pill {
@@ -2197,8 +2199,8 @@ textarea {
 
 .filter-pill.active {
   background: var(--accent-soft);
-  border-color: var(--accent);
-  color: var(--accent);
+  border-color: var(--accent-fg);
+  color: var(--accent-fg);
 }
 
 .filter-pill.danger {
@@ -2219,7 +2221,7 @@ textarea {
 
 .nav-row-count.accent {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-fg);
   font-weight: 700;
 }
 
@@ -2344,8 +2346,8 @@ textarea {
 
 .audit-tab.active {
   background: var(--accent-soft);
-  border-color: var(--accent);
-  color: var(--accent);
+  border-color: var(--accent-fg);
+  color: var(--accent-fg);
 }
 
 .audit-tab-count {
@@ -2383,7 +2385,7 @@ textarea {
   width: 14px;
   height: 14px;
   margin: 0;
-  accent-color: var(--accent);
+  accent-color: var(--accent-fg);
   cursor: pointer;
 }
 
@@ -2442,7 +2444,7 @@ textarea {
 }
 
 .audit-row-name:hover {
-  color: var(--accent);
+  color: var(--accent-fg);
 }
 
 .audit-row-crumbs {
@@ -2487,7 +2489,7 @@ textarea {
 
 .audit-status-pill.archive {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-fg);
   border: 1px solid rgba(15, 98, 254, 0.3);
 }
 
@@ -2541,8 +2543,8 @@ textarea {
 
 .format-ext-select:focus,
 .format-ext-select.active {
-  border-color: var(--accent);
-  color: var(--accent);
+  border-color: var(--accent-fg);
+  color: var(--accent-fg);
   background: var(--accent-soft);
 }
 
@@ -2643,3 +2645,12 @@ textarea {
   font-variant-numeric: tabular-nums;
 }
 
+
+/* Thème sombre : pastilles de type et compteurs posés sur l'aperçu sombre */
+[data-theme='dark']
+  .ext-badge:not(.ext-3mf):not(.ext-svg):not(.ext-dxf):not(.ext-cdr):not(.ext-pdf):not(.ext-cnc):not(.ext-img),
+[data-theme='dark'] .folder-count-overlay,
+[data-theme='dark'] .folder-badge-overlay {
+  background: #4b5563;
+  color: #ffffff;
+}

@@ -374,15 +374,15 @@ function TNLogo({ size = 40 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" className="tn-logo">
       <rect width="64" height="64" rx="17.6" fill="var(--accent)" />
-      <polygon points="32,8 53,20 53,44 32,56 11,44 11,20" fill="var(--accent-text)" />
+      <polygon points="32,5 55.4,18.5 55.4,45.5 32,59 8.6,45.5 8.6,18.5" fill="var(--accent-text)" />
       <polyline
-        points="11.5,20.3 32,32 52.5,20.3"
+        points="9.2,18.8 32,32 54.8,18.8"
         fill="none"
         stroke="var(--accent)"
-        strokeWidth="3.4"
+        strokeWidth="3.6"
         strokeLinejoin="round"
       />
-      <line x1="32" y1="32" x2="32" y2="56" stroke="var(--accent)" strokeWidth="3.4" />
+      <line x1="32" y1="32" x2="32" y2="59" stroke="var(--accent)" strokeWidth="3.6" />
     </svg>
   );
 }
@@ -1031,6 +1031,7 @@ function App() {
   const [settingsOpen, setSettingsOpen] = useState<boolean>(false);
   const [settingsDraft, setSettingsDraft] = useState<ContrastSettings>(EMPTY_CONTRAST);
   const [settingsThemeBackup, setSettingsThemeBackup] = useState<'light' | 'dark'>('light');
+  const [settingsRibbonBackup, setSettingsRibbonBackup] = useState<boolean>(false);
   // Ruban d'outils v1 : désactivé par défaut en charte v2, réactivable dans les Paramètres
   const [showRibbon, setShowRibbon] = useState<boolean>(
     () => localStorage.getItem('tnstl_show_ribbon') === '1'
@@ -1046,16 +1047,26 @@ function App() {
     localStorage.setItem('tnstl_show_ribbon', showRibbon ? '1' : '0');
   }, [showRibbon]);
 
+  const focusInspectorRename = useCallback(() => {
+    requestAnimationFrame(() => {
+      const el = document.getElementById('inspector-rename-input') as HTMLInputElement | null;
+      el?.focus();
+      el?.select();
+    });
+  }, []);
+
   const openSettings = useCallback(() => {
     setSettingsDraft(contrast);
     setSettingsThemeBackup(theme);
+    setSettingsRibbonBackup(showRibbon);
     setSettingsOpen(true);
-  }, [contrast, theme]);
+  }, [contrast, theme, showRibbon]);
 
   const cancelSettings = useCallback(() => {
     setTheme(settingsThemeBackup);
+    setShowRibbon(settingsRibbonBackup);
     setSettingsOpen(false);
-  }, [settingsThemeBackup]);
+  }, [settingsThemeBackup, settingsRibbonBackup]);
 
   const commitSettings = useCallback(() => {
     const clean: ContrastSettings = {
@@ -3033,7 +3044,13 @@ function App() {
             ? 'Tous les modèles'
             : 'Dossiers racines'}
           {' · '}
-          {totalMatching.toLocaleString('fr-FR')} fichier{totalMatching > 1 ? 's' : ''}
+          {(() => {
+            const n =
+              navView === 'folder' && currentFolderInfo && !debouncedSearch.trim()
+                ? currentFolderInfo.node.recursive_count
+                : totalMatching;
+            return `${n.toLocaleString('fr-FR')} fichier${n > 1 ? 's' : ''}`;
+          })()}
           {selectedIds.size > 0 ? ` · ${selectedIds.size} sélectionné${selectedIds.size > 1 ? 's' : ''}` : ''}
         </div>
         <div className="banner-center">
@@ -3532,7 +3549,7 @@ function App() {
                   <span>Sous-dossier</span>
                 </button>
               )}
-              {overview.folders.length > 0 && navView !== 'folder_audit' && (
+              {showRibbon && overview.folders.length > 0 && navView !== 'folder_audit' && (
                 <button
                   type="button"
                   className="btn-sm"
@@ -3751,7 +3768,9 @@ function App() {
 
           <div
             ref={gridScrollRef}
-            className="grid-scroll"
+            className={`grid-scroll ${
+              selectedIds.size > 1 || (!showRibbon && selectedIds.size === 1) ? 'has-selection-bar' : ''
+            }`}
             onScroll={(e) => {
               const target = e.currentTarget;
               setGridViewport((prev) => ({ ...prev, scrollTop: target.scrollTop }));
@@ -4421,6 +4440,18 @@ function App() {
               <span className="context-count">
                 {selectedIds.size > 1 ? `${selectedIds.size} sélectionnés` : '1 sélectionné'}
               </span>
+              {selectedIds.size === 1 && (
+                <button
+                  type="button"
+                  className="btn-sm"
+                  onClick={focusInspectorRename}
+                  title="Renommer le fichier et son affiche sur le disque / NAS (F2)"
+                >
+                  <Icon name="edit" size={13} />
+                  <span>Renommer</span>
+                </button>
+              )}
+              {selectedIds.size > 1 && (
               <button
                 type="button"
                 className="btn-sm primary"
@@ -4432,6 +4463,7 @@ function App() {
                   <Icon name="chevron-down" size={11} />
                 </span>
               </button>
+              )}
               <button
                 type="button"
                 className="btn-sm"
@@ -4618,6 +4650,9 @@ function App() {
                   <span>Fichier sur le disque / NAS</span>
                   <span>{primaryItem.ext.toUpperCase()}</span>
                 </div>
+                <label className="insp-field-label" htmlFor="inspector-rename-input">
+                  Nom du fichier (F2 pour renommer)
+                </label>
                 <div className="rename-row">
                   <input
                     id="inspector-rename-input"
@@ -5108,6 +5143,20 @@ function App() {
                 <Icon name="explorer" size={14} />
                 <span>Afficher dans l’Explorateur</span>
               </button>
+              <button
+                type="button"
+                className="ctx-item"
+                onClick={() => {
+                  const id = ctxMenu.item.id;
+                  setCtxMenu(null);
+                  setSelectedIds(new Set([id]));
+                  setPrimaryId(id);
+                  focusInspectorRename();
+                }}
+              >
+                <Icon name="edit" size={14} />
+                <span>Renommer (F2)</span>
+              </button>
               <div className="ctx-sep" />
               <button
                 type="button"
@@ -5374,10 +5423,7 @@ function App() {
           onDraftChange={setSettingsDraft}
           showRibbon={showRibbon}
           onShowRibbonChange={setShowRibbon}
-          onOpenExternalApps={() => {
-            commitSettings();
-            openConfigModal();
-          }}
+          onOpenExternalApps={openConfigModal}
           onCancel={cancelSettings}
           onSave={commitSettings}
         />

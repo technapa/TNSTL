@@ -23,9 +23,9 @@ def draw(size: int) -> Image.Image:
     margin = round(s * (0.02 if size <= 48 else 0.0))
     d.rounded_rectangle([margin, margin, s - 1 - margin, s - 1 - margin], radius=s * 0.22, fill=TILE)
 
-    # Cube : hexagone de 78 % de haut, centré (même géométrie que le SVG 64 px : 8 → 56)
+    # Cube : hexagone régulier de 84 % de haut × 73 % de large (même géométrie que le SVG 64 px)
     u = s / 64.0
-    top, bot, lx, rx = 7 * u, 57 * u, 10 * u, 54 * u
+    top, bot, lx, rx = 5 * u, 59 * u, 8.6 * u, 55.4 * u
     cx, cy = s / 2, s / 2
     q = (bot - top) / 4  # quart de hauteur
     hexa = [(cx, top), (rx, top + q), (rx, bot - q), (cx, bot), (lx, bot - q), (lx, top + q)]

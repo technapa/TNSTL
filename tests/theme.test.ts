@@ -101,3 +101,32 @@ test('toutes les valeurs produites sont des #RRGGBB valides', () => {
     }
   }
 });
+
+test("accent employé comme texte : au moins 4,5:1 sur le panneau et l'accent doux, dans les deux thèmes", () => {
+  const r = rng(99);
+  const accents = [...SAMPLES];
+  for (let i = 0; i < 400; i++) {
+    accents.push(toHex({ r: Math.floor(r() * 256), g: Math.floor(r() * 256), b: Math.floor(r() * 256) }));
+  }
+  for (const theme of ['light', 'dark'] as const) {
+    const panel = parseHex(BASE_PALETTE[theme].panel)!;
+    for (const a of accents) {
+      const v = computeThemeVars(theme, { accent: a, accentText: '', banner: '' });
+      const fg = parseHex(v['--accent-fg'])!;
+      assert.ok(contrastRatio(fg, panel) >= 4.5, `${theme} ${a} → ${v['--accent-fg']} sur panneau`);
+      assert.ok(contrastRatio(fg, parseHex(v['--accent-soft'])!) >= 4.5, `${theme} ${a} → ${v['--accent-fg']} sur accent doux`);
+    }
+  }
+  // Graphite en sombre (cas signalé) : devient clair
+  const g = computeThemeVars('dark', { accent: '#262626', accentText: '', banner: '' });
+  assert.ok(luminanceOf(g['--accent-fg']) > 0.2, 'graphite en sombre doit devenir clair');
+});
+
+function luminanceOf(hex: string) {
+  const c = parseHex(hex)!;
+  const lin = (v: number) => {
+    const x = v / 255;
+    return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
+  };
+  return 0.2126 * lin(c.r) + 0.7152 * lin(c.g) + 0.0722 * lin(c.b);
+}
