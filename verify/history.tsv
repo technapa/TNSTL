@@ -12,3 +12,9 @@ ts	id	event	commit	hash	note	result
 2026-11-29T05:45:42Z	waived-src-vite-env-d-ts	waive	1339c77		mise en page et câblage d'interface : la logique de couleurs est dans src/theme.ts, couverte; vérifié par captures	waived
 2026-11-29T05:45:43Z	waived-src-dev-mock-ts	waive	1339c77		données de démonstration chargées seulement en développement navigateur	waived
 2026-11-29T05:45:43Z	waived-src-tauri-src-win-drag-single-rs	waive	1339c77		travail en cours du propriétaire (commit e2bc671), hors périmètre de ce run	waived
+2026-11-29T05:55:20Z	contrast-postcondition	run	0421fbe	31df61ced0f9ebbc	exit 0, 0.2 s	holds
+2026-11-29T05:55:20Z	contrast-postcondition	sync	0421fbe	31df61ced0f9ebbc	readableAccent ajouté, readableOn inchangé depuis la correction INK	holds
+2026-11-29T05:55:20Z	derived-invariant	run	0421fbe	31df61ced0f9ebbc	exit 0, 0.2 s	holds
+2026-11-29T05:55:21Z	derived-invariant	sync	0421fbe	31df61ced0f9ebbc	readableAccent ajouté, readableOn inchangé depuis la correction INK	holds
+2026-11-29T05:55:21Z	hex-precondition	run	0421fbe	31df61ced0f9ebbc	exit 0, 0.2 s	holds
+2026-11-29T05:55:21Z	hex-precondition	sync	0421fbe	31df61ced0f9ebbc	readableAccent ajouté, readableOn inchangé depuis la correction INK	holds

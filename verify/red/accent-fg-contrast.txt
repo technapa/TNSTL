@@ -1,0 +1,2 @@
+  AssertionError [ERR_ASSERTION]: light #0F62FE → #0F62FE sur accent doux
+FAIL seeded defect: seuil de contraste du texte en accent abaissé à 3:1
