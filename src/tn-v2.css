@@ -1230,3 +1230,13 @@ input[type='range'] {
   color: var(--accent-text);
   outline: none;
 }
+
+/* Carte « dossier vide » : les boutons restent dans la carte (retour à la ligne, centrés). */
+.empty-stage .btn-row {
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: 100%;
+}
+.empty-stage {
+  max-width: 620px;
+}
