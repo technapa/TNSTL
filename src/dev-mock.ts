@@ -267,6 +267,16 @@ mockIPC(
         return query(args);
       case 'get_ui_smoke_config':
         return null;
+      case 'move_folder': {
+        // Ids fixes dans la démo (le vrai moteur renvoie un nouvel id dérivé du nouveau chemin).
+        const a = args as any;
+        const f = FOLDERS.find((x) => x.id === a.folderId);
+        if (!f || descendants(a.folderId).includes(a.targetParentId)) {
+          throw new Error("Impossible de déplacer un dossier dans l'un de ses propres sous-dossiers.");
+        }
+        f.parent_id = a.targetParentId;
+        return { overview: overview(), message: `Dossier « ${f.name} » déplacé.`, focus_folder_id: f.id };
+      }
       case 'get_item_detail':
         return ITEMS.find((i) => i.id === (args as any)?.id) ?? null;
       default:

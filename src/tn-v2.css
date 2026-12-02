@@ -1138,3 +1138,66 @@ input[type='range'] {
     display: none;
   }
 }
+
+/* ---------- Menu contextuel : sous-menu « Déplacer vers » ---------- */
+.ctx-sub {
+  position: relative;
+}
+.ctx-sub-arrow {
+  margin-left: auto;
+  display: inline-flex;
+  color: var(--muted);
+}
+.ctx-sub > .ctx-flyout {
+  display: none;
+  position: absolute;
+  top: -5px;
+  left: calc(100% + 2px);
+  min-width: 240px;
+  max-width: 320px;
+}
+.ctx-sub.flip > .ctx-flyout {
+  left: auto;
+  right: calc(100% + 2px);
+}
+/* Pont invisible pour ne pas perdre le survol en traversant l'espace entre les deux menus. */
+.ctx-sub > .ctx-flyout::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 8px;
+  left: -8px;
+}
+.ctx-sub.flip > .ctx-flyout::before {
+  left: auto;
+  right: -8px;
+}
+.ctx-sub:hover > .ctx-flyout,
+.ctx-sub:focus-within > .ctx-flyout {
+  display: block;
+}
+.ctx-sub:hover > .ctx-item {
+  background: var(--panel-hover);
+}
+.ctx-item-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.ctx-item-hint {
+  margin-left: auto;
+  padding-left: 10px;
+  font-size: 11px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 110px;
+  flex-shrink: 1;
+}
+.folder-picker-list .nav-row.disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}

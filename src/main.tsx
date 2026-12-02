@@ -993,6 +993,17 @@ function App() {
   } | null>(null);
   const [newSubfolderName, setNewSubfolderName] = useState<string>('');
   const [moveModalItemIds, setMoveModalItemIds] = useState<string[] | null>(null);
+  const [moveFolderModal, setMoveFolderModal] = useState<FolderNode | null>(null);
+  // Dernières destinations de « Déplacer vers » (ids de dossiers, plus récent en tête).
+  // On en garde 8 pour pouvoir en proposer 4 même si certaines sont invalides pour le dossier visé.
+  const [recentMoveTargets, setRecentMoveTargets] = useState<string[]>(() => {
+    try {
+      const v = JSON.parse(localStorage.getItem('tnstl_recent_move_targets') || '[]');
+      return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').slice(0, 8) : [];
+    } catch {
+      return [];
+    }
+  });
 
   // Inspector editable fields
   const [inspNameInput, setInspNameInput] = useState<string>('');
@@ -1131,6 +1142,8 @@ function App() {
 
   const folderIndexRef = useRef(folderIndex);
   folderIndexRef.current = folderIndex;
+  const selectedFolderIdRef = useRef(selectedFolderId);
+  selectedFolderIdRef.current = selectedFolderId;
   const itemsByIdRef = useRef(itemsById);
   itemsByIdRef.current = itemsById;
 
@@ -1153,6 +1166,52 @@ function App() {
     }
     if (msg) setStatusMsg(msg);
   }, []);
+
+  const rememberMoveTarget = useCallback((targetId: string) => {
+    setRecentMoveTargets((prev) => {
+      const next = [targetId, ...prev.filter((x) => x !== targetId)].slice(0, 8);
+      localStorage.setItem('tnstl_recent_move_targets', JSON.stringify(next));
+      return next;
+    });
+  }, []);
+
+  /** Destination valide pour un dossier : existe, n'est ni lui-même, ni son parent actuel, ni l'un de ses descendants. */
+  const canMoveFolderInto = useCallback(
+    (folder: FolderNode, targetId: string): boolean => {
+      const info = folderIndex.map.get(targetId);
+      if (!info || folder.is_root) return false;
+      if (targetId === folder.id || targetId === folder.parent_id) return false;
+      return !info.ancestors.some((a) => a.id === folder.id);
+    },
+    [folderIndex]
+  );
+
+  const moveFolderTo = useCallback(
+    async (folderId: string, targetParentId: string) => {
+      // Le dossier déplacé change d'identifiant : si lui ou l'un de ses sous-dossiers était ouvert,
+      // on suit le dossier déplacé ; sinon on reste où l'on est.
+      const cur = selectedFolderIdRef.current;
+      const curInfo = cur ? folderIndexRef.current.map.get(cur) : undefined;
+      const followMoved =
+        cur === folderId || Boolean(curInfo?.ancestors.some((a) => a.id === folderId));
+      try {
+        const res = await invoke<RawActionResult>('move_folder', {
+          folderId,
+          targetParentId,
+        });
+        applyOverview(res.overview, res.message);
+        rememberMoveTarget(targetParentId);
+        setExpandedFolders((prev) => new Set(prev).add(targetParentId));
+        if (followMoved && res.focus_folder_id) {
+          setNavView('folder');
+          setSelectedFolderId(res.focus_folder_id);
+        }
+      } catch (err) {
+        setStatusMsg(`Déplacement refusé : ${String(err)}`);
+      }
+    },
+    [applyOverview, rememberMoveTarget]
+  );
 
   // Initialize library + subscribe to `overview-updated` & `item-patched`
   useEffect(() => {
@@ -1804,19 +1863,11 @@ function App() {
       setInternalDrag(null);
       if (!drag.active || !drag.hoverFolderId) return;
 
-      try {
-        if (drag.kind === 'folder' && drag.ids[0] !== drag.hoverFolderId) {
-          const res = await invoke<RawActionResult>('move_folder', {
-            folderId: drag.ids[0],
-            targetParentId: drag.hoverFolderId,
-          });
-          applyOverview(res.overview, res.message);
-          if (res.focus_folder_id) {
-            setSelectedFolderId(res.focus_folder_id);
-          }
-        }
-      } catch (err) {
-        setStatusMsg(`Déplacement refusé : ${String(err)}`);
+      if (drag.kind === 'folder' && drag.ids[0] !== drag.hoverFolderId) {
+        const src = folderIndexRef.current.map.get(drag.ids[0])?.node;
+        // Lâché sur son propre parent : rien à faire (pas d'aller-retour disque ni de message d'erreur).
+        if (src && src.parent_id === drag.hoverFolderId) return;
+        await moveFolderTo(drag.ids[0], drag.hoverFolderId);
       }
     };
 
@@ -1826,7 +1877,7 @@ function App() {
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
     };
-  }, [internalDrag, applyOverview, startNativeExternalDrag]);
+  }, [internalDrag, moveFolderTo, startNativeExternalDrag]);
 
   // ======================= ACTIONS =======================
 
@@ -2346,6 +2397,7 @@ function App() {
         else if (ctxMenu) setCtxMenu(null);
         else if (newSubfolderModal) setNewSubfolderModal(null);
         else if (moveModalItemIds) setMoveModalItemIds(null);
+        else if (moveFolderModal) setMoveFolderModal(null);
         else if (settingsOpen) cancelSettings();
         return;
       }
@@ -2430,6 +2482,7 @@ function App() {
     ctxMenu,
     newSubfolderModal,
     moveModalItemIds,
+    moveFolderModal,
     navView,
     currentFolderInfo,
     settingsOpen,
@@ -2437,6 +2490,23 @@ function App() {
   ]);
 
   // ======================= RECURSIVE FOLDER TREE RENDERER =======================
+
+  // Glisser un dossier (arborescence ou carte de sous-dossier) vers un autre dossier de la liste de gauche.
+  const startFolderDrag = (e: React.PointerEvent, node: FolderNode) => {
+    if (e.button !== 0 || node.is_root) return;
+    if ((e.target as HTMLElement).closest('button, input')) return;
+    setInternalDrag({
+      kind: 'folder',
+      ids: [node.id],
+      label: `Dossier : ${node.name}`,
+      startX: e.clientX,
+      startY: e.clientY,
+      x: e.clientX,
+      y: e.clientY,
+      active: false,
+      hoverFolderId: null,
+    });
+  };
 
   const renderFolderTree = (nodes: FolderNode[], depth = 0): React.ReactNode => {
     return nodes.map((node) => {
@@ -2468,18 +2538,8 @@ function App() {
               setCtxMenu({ kind: 'folder', folder: node, x: e.clientX, y: e.clientY });
             }}
             onPointerDown={(e) => {
-              if (e.button !== 0 || node.is_root || renamingFolderId === node.id) return;
-              setInternalDrag({
-                kind: 'folder',
-                ids: [node.id],
-                label: `Dossier : ${node.name}`,
-                startX: e.clientX,
-                startY: e.clientY,
-                x: e.clientX,
-                y: e.clientY,
-                active: false,
-                hoverFolderId: null,
-              });
+              if (renamingFolderId === node.id) return;
+              startFolderDrag(e, node);
             }}
             title={node.name}
           >
@@ -4138,6 +4198,7 @@ function App() {
                                   y: e.clientY,
                                 });
                               }}
+                              onPointerDown={(e) => startFolderDrag(e, sf)}
                               title={sf.name}
                             >
                               <div className="folder-poster-frame">
@@ -4145,6 +4206,7 @@ function App() {
                                   <img
                                     src={coverUrl}
                                     alt={sf.name}
+                                    draggable={false}
                                     loading="lazy"
                                     decoding="async"
                                   />
@@ -4267,6 +4329,7 @@ function App() {
                                   y: e.clientY,
                                 });
                               }}
+                              onPointerDown={(e) => startFolderDrag(e, sf)}
                               title={sf.name}
                             >
                               <div className="subfolder-thumb">
@@ -4274,6 +4337,7 @@ function App() {
                                   <img
                                     src={coverUrl}
                                     alt={sf.name}
+                                    draggable={false}
                                     loading="lazy"
                                     decoding="async"
                                   />
@@ -5036,6 +5100,74 @@ function App() {
                 <Icon name="edit" size={14} />
                 <span>Renommer sur le disque / NAS</span>
               </button>
+              {!ctxMenu.folder.is_root && (
+                <div
+                  className={`ctx-sub ${
+                    ctxMenu.x > window.innerWidth - 255 - 270 ? 'flip' : ''
+                  }`}
+                >
+                  <button type="button" className="ctx-item">
+                    <Icon name="move" size={14} />
+                    <span>Déplacer vers</span>
+                    <span className="ctx-sub-arrow">
+                      <Icon name="chevron-right" size={12} />
+                    </span>
+                  </button>
+                  <div className="ctx-menu ctx-flyout">
+                    {(() => {
+                      const f = ctxMenu.folder;
+                      const recents = recentMoveTargets
+                        .filter((id) => canMoveFolderInto(f, id))
+                        .slice(0, 4)
+                        .map((id) => folderIndex.map.get(id)!);
+                      return (
+                        <>
+                          {recents.length > 0 && (
+                            <div className="ctx-section-label">Destinations récentes</div>
+                          )}
+                          {recents.map(({ node, ancestors }) => (
+                            <button
+                              key={node.id}
+                              type="button"
+                              className="ctx-item"
+                              title={[...ancestors.map((a) => a.name), node.name].join(' › ')}
+                              onClick={() => {
+                                setCtxMenu(null);
+                                moveFolderTo(f.id, node.id);
+                              }}
+                            >
+                              <Icon
+                                name={node.is_root ? 'server' : 'folder'}
+                                size={14}
+                                color={node.color || (node.is_root ? 'var(--accent)' : 'var(--muted)')}
+                                filled={Boolean(node.color) && !node.is_root}
+                              />
+                              <span className="ctx-item-label">{node.name}</span>
+                              {ancestors.length > 0 && (
+                                <span className="ctx-item-hint">
+                                  {ancestors[ancestors.length - 1].name}
+                                </span>
+                              )}
+                            </button>
+                          ))}
+                          {recents.length > 0 && <div className="ctx-sep" />}
+                          <button
+                            type="button"
+                            className="ctx-item"
+                            onClick={() => {
+                              setCtxMenu(null);
+                              setMoveFolderModal(f);
+                            }}
+                          >
+                            <Icon name="folder" size={14} />
+                            <span>Autre dossier...</span>
+                          </button>
+                        </>
+                      );
+                    })()}
+                  </div>
+                </div>
+              )}
               <button
                 type="button"
                 className="ctx-item"
@@ -5532,6 +5664,59 @@ function App() {
                   <span className="nav-row-count">{node.direct_count}</span>
                 </div>
               ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ==================== MOVE FOLDER MODAL ==================== */}
+      {moveFolderModal && (
+        <div className="modal-backdrop" onClick={() => setMoveFolderModal(null)}>
+          <div className="modal-dialog" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <span className="modal-title">
+                Déplacer « {moveFolderModal.name} » vers...
+              </span>
+              <button
+                type="button"
+                className="dock-mini-btn"
+                onClick={() => setMoveFolderModal(null)}
+              >
+                <Icon name="x" size={14} />
+              </button>
+            </div>
+            <div className="folder-picker-list">
+              {folderIndex.list.map(({ node, depth }) => {
+                const allowed = canMoveFolderInto(moveFolderModal, node.id);
+                return (
+                  <div
+                    key={node.id}
+                    className={`nav-row ${allowed ? '' : 'disabled'}`}
+                    style={{ paddingLeft: `${8 + depth * 14}px` }}
+                    title={
+                      allowed
+                        ? node.name
+                        : node.id === moveFolderModal.parent_id
+                        ? 'Dossier parent actuel'
+                        : 'Impossible : le dossier lui-même ou l’un de ses sous-dossiers'
+                    }
+                    onClick={() => {
+                      if (!allowed) return;
+                      const f = moveFolderModal;
+                      setMoveFolderModal(null);
+                      moveFolderTo(f.id, node.id);
+                    }}
+                  >
+                    <Icon
+                      name={node.is_root ? 'server' : 'folder'}
+                      size={14}
+                      color={node.color || 'var(--accent)'}
+                    />
+                    <span className="nav-row-label">{node.name}</span>
+                    <span className="nav-row-count">{node.recursive_count}</span>
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>
