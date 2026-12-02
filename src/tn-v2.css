@@ -1201,3 +1201,32 @@ input[type='range'] {
   opacity: 0.45;
   cursor: not-allowed;
 }
+
+/* ---------- Cible de glisser-déposer ----------
+   Plein accent, distinct du dossier sélectionné (accent pâle) ; placé après :hover et .active
+   pour ne pas être écrasé par le survol du pointeur pendant le glisser. */
+.nav-row.drop-target,
+.nav-row.drop-target:hover,
+.nav-row.active.drop-target {
+  background: var(--accent);
+  color: var(--accent-text);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+.nav-row.drop-target svg,
+.nav-row.drop-target .nav-row-count {
+  color: var(--accent-text) !important;
+}
+.subfolder-card.drop-target,
+.folder-poster-card.drop-target,
+.subfolder-card.drop-target:hover,
+.folder-poster-card.drop-target:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.crumb-btn.drop-target,
+.crumb-btn.drop-target:hover {
+  background: var(--accent);
+  color: var(--accent-text);
+  outline: none;
+}

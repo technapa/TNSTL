@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
@@ -1016,6 +1016,37 @@ function App() {
     | { kind: 'item'; item: ModelItem; x: number; y: number }
     | null
   >(null);
+
+  // Menu contextuel toujours entier à l'écran : mesuré avant affichage, remonté / décalé à gauche
+  // s'il dépasse, et défilant seulement s'il est plus haut que la fenêtre.
+  const ctxMenuRef = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    const el = ctxMenuRef.current;
+    if (!ctxMenu || !el) return;
+    const M = 8;
+    el.style.maxHeight = '';
+    el.style.overflowY = '';
+    const { width, height } = el.getBoundingClientRect();
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    el.style.left = `${Math.max(M, Math.min(ctxMenu.x, vw - width - M))}px`;
+    if (height > vh - 2 * M) {
+      el.style.top = `${M}px`;
+      el.style.maxHeight = `${vh - 2 * M}px`;
+      el.style.overflowY = 'auto';
+    } else {
+      el.style.top = `${Math.max(M, Math.min(ctxMenu.y, vh - height - M))}px`;
+    }
+  }, [ctxMenu]);
+  // Sous-menu : remonté s'il dépasse le bas de la fenêtre.
+  const fitCtxFlyout = (sub: HTMLElement) => {
+    const fly = sub.querySelector<HTMLElement>('.ctx-flyout');
+    if (!fly) return;
+    fly.style.top = '';
+    const r = fly.getBoundingClientRect();
+    const overflow = r.bottom - (window.innerHeight - 8);
+    if (overflow > 0) fly.style.top = `${-5 - Math.min(overflow, r.top - 8)}px`;
+  };
 
   // Internal pointer drag-and-drop & external OS drag-and-drop state
   const [internalDrag, setInternalDrag] = useState<InternalDragState | null>(null);
@@ -5042,11 +5073,9 @@ function App() {
       {/* ==================== RIGHT-CLICK CONTEXT MENU ==================== */}
       {ctxMenu && (
         <div
+          ref={ctxMenuRef}
           className="ctx-menu"
-          style={{
-            left: `${Math.min(ctxMenu.x, window.innerWidth - 255)}px`,
-            top: `${Math.min(ctxMenu.y, Math.max(12, window.innerHeight - 360))}px`,
-          }}
+          style={{ left: `${ctxMenu.x}px`, top: `${ctxMenu.y}px` }}
           onClick={(e) => e.stopPropagation()}
         >
           {ctxMenu.kind === 'folder' ? (
@@ -5105,6 +5134,8 @@ function App() {
                   className={`ctx-sub ${
                     ctxMenu.x > window.innerWidth - 255 - 270 ? 'flip' : ''
                   }`}
+                  onMouseEnter={(e) => fitCtxFlyout(e.currentTarget)}
+                  onFocus={(e) => fitCtxFlyout(e.currentTarget)}
                 >
                   <button type="button" className="ctx-item">
                     <Icon name="move" size={14} />
