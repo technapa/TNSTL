@@ -5211,6 +5211,27 @@ function App() {
                 <Icon name="explorer" size={14} />
                 <span>Ouvrir dans l’Explorateur</span>
               </button>
+              <button
+                type="button"
+                className="ctx-item"
+                onClick={async () => {
+                  const fid = ctxMenu.folder.id;
+                  setCtxMenu(null);
+                  try {
+                    const detail = await invoke<FolderDetail | null>('get_folder_detail', {
+                      folderId: fid,
+                    });
+                    if (!detail) throw new Error('Dossier introuvable.');
+                    await navigator.clipboard.writeText(detail.path);
+                    setStatusMsg(`Chemin copié : ${detail.path}`);
+                  } catch (err) {
+                    setStatusMsg(`Impossible de copier le chemin : ${err}`);
+                  }
+                }}
+              >
+                <Icon name="copy" size={14} />
+                <span>Copier le chemin du dossier</span>
+              </button>
 
               <div className="ctx-sep" />
               <div className="ctx-colors">
