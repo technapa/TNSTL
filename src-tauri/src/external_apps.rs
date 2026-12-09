@@ -4,12 +4,6 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-#[cfg(target_os = "windows")]
-use std::os::windows::process::CommandExt;
-
-#[cfg(target_os = "windows")]
-const CREATE_NO_WINDOW: u32 = 0x08000000;
-
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct ExternalAppConfig {
     pub id: String,
@@ -565,17 +559,55 @@ argv=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else [];\
             #[cfg(target_os = "windows")]
             {
                 for vp in &valid_paths {
-                    Command::new("cmd")
-                        .args(["/C", "start", "", vp])
-                        .creation_flags(CREATE_NO_WINDOW)
-                        .spawn()
-                        .map_err(|e| format!("Ouverture impossible : {}", e))?;
+                    shell_open_path(vp)?;
                 }
             }
             Ok(())
         }
         other => Err(format!("Type d'application inconnu : {}", other)),
     }
+}
+
+/// Ouvre un fichier avec son application associée, comme un double-clic dans l'Explorateur.
+/// Passe par `ShellExecuteW` (et non `cmd /C start`) : le nom du fichier n'est jamais
+/// interprété comme une commande (`&`, `^`, `%`… sont autorisés par Windows dans les noms).
+#[cfg(target_os = "windows")]
+pub fn shell_open_path(path: &str) -> Result<(), String> {
+    use windows::core::{HSTRING, PCWSTR};
+    use windows::Win32::System::Com::{
+        CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE,
+    };
+    use windows::Win32::UI::Shell::ShellExecuteW;
+    use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+
+    let file = HSTRING::from(path);
+    let verb = HSTRING::from("open");
+    unsafe {
+        // COM requis par certains gestionnaires d'ouverture ; S_FALSE / RPC_E_CHANGED_MODE = déjà initialisé.
+        let hr = CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+        let res = ShellExecuteW(
+            None,
+            &verb,
+            &file,
+            PCWSTR::null(),
+            PCWSTR::null(),
+            SW_SHOWNORMAL,
+        );
+        if hr.is_ok() {
+            CoUninitialize();
+        }
+        // ShellExecuteW renvoie une valeur > 32 en cas de succès.
+        let code = res.0 as isize;
+        if code <= 32 {
+            return Err(format!("Ouverture impossible (code Windows {}) : {}", code, path));
+        }
+    }
+    Ok(())
+}
+
+#[cfg(not(target_os = "windows"))]
+pub fn shell_open_path(_path: &str) -> Result<(), String> {
+    Err("Ouverture par l'application par défaut disponible uniquement sous Windows.".to_string())
 }
 
 #[cfg(target_os = "windows")]

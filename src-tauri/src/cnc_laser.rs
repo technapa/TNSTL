@@ -2512,8 +2512,9 @@ pub fn parse_cdr_poster_and_stats(path: &Path) -> Result<(Vec<u8>, MeshStats), S
 
             for cname in candidate_names {
                 if let Ok(mut entry) = archive.by_name(&cname) {
-                    let mut bytes = Vec::with_capacity(entry.size().min(8 * 1024 * 1024) as usize);
-                    if entry.read_to_end(&mut bytes).is_ok() {
+                    if let Some(bytes) =
+                        crate::mesh::read_zip_entry_capped(&mut entry, crate::mesh::ZIP_IMAGE_MAX_BYTES)
+                    {
                         if let Ok(img) = image::load_from_memory(&bytes) {
                             preview_img = Some(img);
                             break;

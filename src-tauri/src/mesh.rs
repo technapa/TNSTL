@@ -301,6 +301,22 @@ fn parse_ascii_stl_bytes(bytes: &[u8]) -> Result<ParsedMesh, String> {
 
 // ======================= 3MF EMBEDDED THUMBNAIL & GEOMETRY PARSER =======================
 
+/// Plafond de décompression d'une image d'aperçu contenue dans une archive (anti « bombe de décompression »).
+pub(crate) const ZIP_IMAGE_MAX_BYTES: u64 = 16 * 1024 * 1024;
+/// Plafond de décompression d'un fichier `.model` 3MF (aucun modèle réel n'approche cette taille).
+pub(crate) const ZIP_MODEL_MAX_BYTES: u64 = 512 * 1024 * 1024;
+
+/// Lit une entrée d'archive sans jamais décompresser plus de `cap` octets.
+/// La taille annoncée dans l'en-tête ZIP n'est pas fiable : seul le volume réellement lu compte.
+pub(crate) fn read_zip_entry_capped<R: Read>(entry: &mut R, cap: u64) -> Option<Vec<u8>> {
+    let mut buf = Vec::new();
+    entry.take(cap + 1).read_to_end(&mut buf).ok()?;
+    if buf.len() as u64 > cap {
+        return None;
+    }
+    Some(buf)
+}
+
 pub fn extract_3mf_embedded_thumbnail(path: &Path) -> Option<(Vec<u8>, String)> {
     let file = File::open(path).ok()?;
     let mut archive = ZipArchive::new(BufReader::new(file)).ok()?;
@@ -318,8 +334,7 @@ pub fn extract_3mf_embedded_thumbnail(path: &Path) -> Option<(Vec<u8>, String)> 
     for name in &priority_candidates {
         if let Ok(mut entry) = archive.by_name(name) {
             if entry.size() > 128 && entry.size() < 15_000_000 {
-                let mut buf = Vec::with_capacity(entry.size() as usize);
-                if entry.read_to_end(&mut buf).is_ok() {
+                if let Some(buf) = read_zip_entry_capped(&mut entry, ZIP_IMAGE_MAX_BYTES) {
                     let ext = Path::new(name)
                         .extension()
                         .and_then(|e| e.to_str())
@@ -359,10 +374,9 @@ pub fn extract_3mf_embedded_thumbnail(path: &Path) -> Option<(Vec<u8>, String)> 
         }
     }
 
-    if let Some((idx, size, ext)) = best_idx {
+    if let Some((idx, _size, ext)) = best_idx {
         if let Ok(mut entry) = archive.by_index(idx) {
-            let mut buf = Vec::with_capacity(size as usize);
-            if entry.read_to_end(&mut buf).is_ok() {
+            if let Some(buf) = read_zip_entry_capped(&mut entry, ZIP_IMAGE_MAX_BYTES) {
                 return Some((buf, ext));
             }
         }
@@ -852,8 +866,7 @@ fn parse_3mf_file(path: &Path) -> Result<ParsedMesh, String> {
         };
         let norm_name = normalize_zip_path(entry.name());
         if norm_name.to_ascii_lowercase().ends_with(".model") {
-            let mut xml_bytes = Vec::with_capacity(entry.size() as usize);
-            if entry.read_to_end(&mut xml_bytes).is_ok() {
+            if let Some(xml_bytes) = read_zip_entry_capped(&mut entry, ZIP_MODEL_MAX_BYTES) {
                 let is_root = norm_name.eq_ignore_ascii_case("3D/3dmodel.model")
                     || (!norm_name.to_ascii_lowercase().contains("/objects/")
                         && root_model_path.is_none());

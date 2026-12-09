@@ -30,9 +30,6 @@ use tauri::{AppHandle, State};
 #[cfg(target_os = "windows")]
 use std::os::windows::process::CommandExt;
 
-#[cfg(target_os = "windows")]
-const CREATE_NO_WINDOW: u32 = 0x08000000;
-
 struct AppState {
     library: Arc<LibraryManager>,
     watcher_started: AtomicBool,
@@ -66,6 +63,13 @@ fn parse_query_map(query: Option<&str>) -> HashMap<String, String> {
     map
 }
 
+/// Seule la fenêtre de TNSTL peut lire les réponses du protocole `tnstl://`
+/// (origine de l'appli : serveur Vite en développement, `tauri.localhost` une fois compilée).
+#[cfg(debug_assertions)]
+const APP_ORIGIN: &str = "http://localhost:5173";
+#[cfg(not(debug_assertions))]
+const APP_ORIGIN: &str = "http://tauri.localhost";
+
 fn build_cors_response(
     status: StatusCode,
     content_type: &str,
@@ -75,7 +79,8 @@ fn build_cors_response(
     Response::builder()
         .status(status)
         .header("Content-Type", content_type)
-        .header("Access-Control-Allow-Origin", "*")
+        .header("Access-Control-Allow-Origin", APP_ORIGIN)
+        .header("Vary", "Origin")
         .header("Access-Control-Allow-Methods", "GET, OPTIONS")
         .header("Access-Control-Allow-Headers", "*")
         .header("Cache-Control", cache)
@@ -749,15 +754,7 @@ fn open_in_default_app(path: String) -> Result<(), String> {
     if !p.exists() {
         return Err("Le fichier n'existe pas sur le disque.".to_string());
     }
-    #[cfg(target_os = "windows")]
-    {
-        Command::new("cmd")
-            .args(["/C", "start", "", &path])
-            .creation_flags(CREATE_NO_WINDOW)
-            .spawn()
-            .map_err(|e| format!("Ouverture impossible: {}", e))?;
-    }
-    Ok(())
+    external_apps::shell_open_path(&path)
 }
 
 #[tauri::command]
