@@ -286,6 +286,8 @@ interface InternalDragState {
 }
 
 const PAGE_SIZE = 180;
+// Doit rester identique à `library::NEED_PERMANENT_DELETE` côté Rust.
+const NEED_PERMANENT_DELETE = 'TNSTL_NEED_PERMANENT_DELETE';
 const FOLDER_COLORS = ['#0f62fe', '#ea670c', '#198038', '#b28600', '#8a3ffc', '#5c6878'];
 
 function normalizeFolders(nodes?: RawFolderNode[]): FolderNode[] {
@@ -992,6 +994,11 @@ function App() {
     parentName: string;
   } | null>(null);
   const [newSubfolderName, setNewSubfolderName] = useState<string>('');
+  // Corbeille refusée sur un dossier réseau : on demande avant de supprimer définitivement.
+  const [permanentDeleteAsk, setPermanentDeleteAsk] = useState<{
+    count: number;
+    run: () => Promise<void>;
+  } | null>(null);
   const [moveModalItemIds, setMoveModalItemIds] = useState<string[] | null>(null);
   const [moveFolderModal, setMoveFolderModal] = useState<FolderNode | null>(null);
   // Dernières destinations de « Déplacer vers » (ids de dossiers, plus récent en tête).
@@ -2047,7 +2054,17 @@ function App() {
     }
   };
 
-  const handleDeleteFolder = async (folder: FolderNode) => {
+  /// Si la Corbeille a été refusée sur un dossier réseau, ouvre la confirmation et renvoie true.
+  const askPermanentDeleteIfNeeded = (err: unknown, retry: () => Promise<void>): boolean => {
+    const text = String(err);
+    const idx = text.indexOf(NEED_PERMANENT_DELETE);
+    if (idx < 0) return false;
+    const count = parseInt(text.slice(idx + NEED_PERMANENT_DELETE.length + 1), 10);
+    setPermanentDeleteAsk({ count: Number.isFinite(count) && count > 0 ? count : 1, run: retry });
+    return true;
+  };
+
+  const handleDeleteFolder = async (folder: FolderNode, allowPermanent = false) => {
     try {
       if (folder.is_root) {
         const ov = await invoke<RawLibraryOverview>('remove_root', { folderId: folder.id });
@@ -2062,6 +2079,7 @@ function App() {
       } else {
         const ov = await invoke<RawLibraryOverview>('delete_folder_to_trash', {
           folderId: folder.id,
+          allowPermanent,
         });
         if (selectedFolderId === folder.id) {
           setSelectedFolderId(folder.parent_id);
@@ -2069,14 +2087,18 @@ function App() {
         applyOverview(ov, `Sous-dossier « ${folder.name} » supprimé.`);
       }
     } catch (err) {
+      if (askPermanentDeleteIfNeeded(err, () => handleDeleteFolder(folder, true))) return;
       setStatusMsg(`Erreur : ${String(err)}`);
     }
   };
 
-  const handleBatchDeleteFolders = async (folderIds: string[]) => {
+  const handleBatchDeleteFolders = async (folderIds: string[], allowPermanent = false) => {
     if (folderIds.length === 0) return;
     try {
-      const res = await invoke<RawActionResult>('delete_folders_batch', { folderIds });
+      const res = await invoke<RawActionResult>('delete_folders_batch', {
+        folderIds,
+        allowPermanent,
+      });
       if (selectedFolderId && folderIds.includes(selectedFolderId)) {
         const curParent = folderIndex.map.get(selectedFolderId)?.node.parent_id ?? null;
         setSelectedFolderId(curParent);
@@ -2088,6 +2110,7 @@ function App() {
       });
       applyOverview(res.overview, res.message);
     } catch (err) {
+      if (askPermanentDeleteIfNeeded(err, () => handleBatchDeleteFolders(folderIds, true))) return;
       setStatusMsg(`Suppression de dossiers impossible : ${String(err)}`);
     }
   };
@@ -2209,14 +2232,18 @@ function App() {
     }
   };
 
-  const handleDeleteItems = async (ids: string[]) => {
+  const handleDeleteItems = async (ids: string[], allowPermanent = false) => {
     if (ids.length === 0) return;
     try {
-      const ov = await invoke<RawLibraryOverview>('delete_items_to_trash', { itemIds: ids });
+      const ov = await invoke<RawLibraryOverview>('delete_items_to_trash', {
+        itemIds: ids,
+        allowPermanent,
+      });
       setSelectedIds(new Set());
       setPrimaryId(null);
       applyOverview(ov, `${ids.length} modèle(s) supprimé(s).`);
     } catch (err) {
+      if (askPermanentDeleteIfNeeded(err, () => handleDeleteItems(ids, true))) return;
       setStatusMsg(`Suppression impossible : ${String(err)}`);
     }
   };
@@ -5625,6 +5652,65 @@ function App() {
           onCancel={cancelSettings}
           onSave={commitSettings}
         />
+      )}
+
+      {/* ==================== PERMANENT DELETE CONFIRMATION (NAS) ==================== */}
+      {permanentDeleteAsk && (
+        <div className="modal-backdrop" onClick={() => setPermanentDeleteAsk(null)}>
+          <div
+            className="modal-dialog"
+            role="alertdialog"
+            aria-labelledby="perm-del-title"
+            onClick={(e) => e.stopPropagation()}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') setPermanentDeleteAsk(null);
+            }}
+          >
+            <div className="modal-header">
+              <span className="modal-title" id="perm-del-title">
+                Supprimer définitivement ?
+              </span>
+              <button
+                type="button"
+                className="dock-mini-btn"
+                onClick={() => setPermanentDeleteAsk(null)}
+              >
+                <Icon name="x" size={14} />
+              </button>
+            </div>
+            <p style={{ margin: '4px 0 12px', lineHeight: 1.5 }}>
+              La Corbeille Windows n'est pas disponible sur ce dossier réseau.{' '}
+              {permanentDeleteAsk.count > 1
+                ? `Les ${permanentDeleteAsk.count} éléments seront supprimés définitivement`
+                : "L'élément sera supprimé définitivement"}
+              , sauf si la corbeille du NAS (#recycle) est activée sur ce partage.
+            </p>
+            <div className="btn-row" style={{ justifyContent: 'flex-end' }}>
+              <button
+                type="button"
+                className="btn-sm"
+                autoFocus
+                onClick={() => {
+                  setPermanentDeleteAsk(null);
+                  setStatusMsg('Suppression annulée.');
+                }}
+              >
+                Annuler
+              </button>
+              <button
+                type="button"
+                className="btn-sm primary"
+                onClick={() => {
+                  const ask = permanentDeleteAsk;
+                  setPermanentDeleteAsk(null);
+                  void ask.run();
+                }}
+              >
+                Supprimer définitivement
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* ==================== NEW SUBFOLDER MODAL ==================== */}

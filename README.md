@@ -51,7 +51,7 @@ TNSTL is a Windows desktop app that turns folders of maker files into a visual l
 
 **Organization**
 - Folder tree in the sidebar: create, rename, move (drag and drop or "Move to" menu), color, delete.
-- Files: rename, move to another folder, delete. Deleted items go to the Windows Recycle Bin, never a hard delete.
+- Files: rename, move to another folder, delete. Deleted items go to the Windows Recycle Bin. On a network share where the Recycle Bin is not available, TNSTL asks before deleting permanently.
 - Favorites, tags and notes for each file.
 - Search and filter by family (3D, vector, CNC/laser, documents, images) with pill filters.
 - Multi-selection with Ctrl+click and Shift+click, plus a selection bar.
@@ -165,7 +165,7 @@ TNSTL est une application de bureau Windows qui transforme des dossiers de fichi
 
 **Organisation**
 - Arborescence des dossiers dans la barre latérale : créer, renommer, déplacer (glisser-déposer ou menu « Déplacer vers »), colorer, supprimer.
-- Fichiers : renommer, déplacer vers un autre dossier, supprimer. Les suppressions vont dans la Corbeille de Windows, jamais de suppression définitive.
+- Fichiers : renommer, déplacer vers un autre dossier, supprimer. Les suppressions vont dans la Corbeille de Windows. Sur un partage réseau où la Corbeille n'est pas disponible, TNSTL demande confirmation avant de supprimer définitivement.
 - Favoris, étiquettes et notes par fichier.
 - Recherche et filtres par famille (3D, vectoriel, CNC/laser, documents, images) en pilules.
 - Sélection multiple au Ctrl+clic et Maj+clic, avec barre de sélection.

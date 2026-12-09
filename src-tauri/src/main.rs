@@ -584,11 +584,12 @@ async fn set_folder_color(
 #[tauri::command]
 async fn delete_folder_to_trash(
     folder_id: String,
+    allow_permanent: Option<bool>,
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<LibraryOverview, String> {
     let mgr = Arc::clone(&state.library);
-    tauri::async_runtime::spawn_blocking(move || mgr.delete_folder_to_trash(&folder_id, Some(app)))
+    tauri::async_runtime::spawn_blocking(move || mgr.delete_folder_to_trash(&folder_id, allow_permanent.unwrap_or(false), Some(app)))
         .await
         .map_err(|e| e.to_string())?
 }
@@ -596,12 +597,13 @@ async fn delete_folder_to_trash(
 #[tauri::command]
 async fn delete_folders_batch(
     folder_ids: Vec<String>,
+    allow_permanent: Option<bool>,
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<ActionResult, String> {
     let mgr = Arc::clone(&state.library);
     tauri::async_runtime::spawn_blocking(move || {
-        let (overview, deleted) = mgr.delete_folders_batch(folder_ids, Some(app))?;
+        let (overview, deleted) = mgr.delete_folders_batch(folder_ids, allow_permanent.unwrap_or(false), Some(app))?;
         Ok(ActionResult {
             overview,
             focus_folder_id: None,
@@ -659,11 +661,12 @@ async fn move_items_to_folder(
 #[tauri::command]
 async fn delete_items_to_trash(
     item_ids: Vec<String>,
+    allow_permanent: Option<bool>,
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<LibraryOverview, String> {
     let mgr = Arc::clone(&state.library);
-    tauri::async_runtime::spawn_blocking(move || mgr.delete_items_to_trash(item_ids, Some(app)))
+    tauri::async_runtime::spawn_blocking(move || mgr.delete_items_to_trash(item_ids, allow_permanent.unwrap_or(false), Some(app)))
         .await
         .map_err(|e| e.to_string())?
 }
@@ -1380,6 +1383,7 @@ fn run_headless_self_test(work_dir: &Path) -> Result<(), String> {
     let fid_arch = make_folder_id(&clean_win_path(&canonical_clean(&archive_only_dir)));
     let (_, batch_deleted) = mgr_pc1.delete_folders_batch(
         vec![fid_v1, fid_v2, fid_vsub, fid_arch],
+        false,
         None,
     )?;
     if batch_deleted != 4
@@ -1399,7 +1403,7 @@ fn run_headless_self_test(work_dir: &Path) -> Result<(), String> {
         .ok_or("Copie doublon introuvable")?;
     let corrupt_id = corrupt_page.items[0].id.clone();
     let ov_after_cleanup =
-        mgr_pc1.delete_items_to_trash(vec![dup_copy_id, corrupt_id], None)?;
+        mgr_pc1.delete_items_to_trash(vec![dup_copy_id, corrupt_id], false, None)?;
     if ov_after_cleanup.total_items != ov_after_ext.total_items
         || ov_after_cleanup.corrupted_items_count != 0
     {

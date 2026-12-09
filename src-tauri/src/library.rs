@@ -3268,15 +3268,18 @@ impl LibraryManager {
     pub fn delete_folder_to_trash(
         self: &Arc<Self>,
         folder_id: &str,
+        allow_permanent: bool,
         app: Option<AppHandle>,
     ) -> Result<LibraryOverview, String> {
-        let (ov, _) = self.delete_folders_batch(vec![folder_id.to_string()], app)?;
+        let (ov, _) =
+            self.delete_folders_batch(vec![folder_id.to_string()], allow_permanent, app)?;
         Ok(ov)
     }
 
     pub fn delete_folders_batch(
         self: &Arc<Self>,
         folder_ids: Vec<String>,
+        allow_permanent: bool,
         app: Option<AppHandle>,
     ) -> Result<(LibraryOverview, usize), String> {
         if folder_ids.is_empty() {
@@ -3337,9 +3340,18 @@ impl LibraryManager {
             .collect();
 
         if !existing_paths.is_empty() && trash::delete_all(&existing_paths).is_err() {
+            if !allow_permanent {
+                let unc_left = existing_paths
+                    .iter()
+                    .filter(|pb| pb.exists() && is_unc(pb))
+                    .count();
+                if unc_left > 0 {
+                    return Err(need_permanent_err(unc_left));
+                }
+            }
             for pb in &existing_paths {
                 if pb.exists() {
-                    delete_or_remove_dir(pb)?;
+                    delete_or_remove_dir(pb, allow_permanent)?;
                 }
             }
         }
@@ -3734,6 +3746,7 @@ impl LibraryManager {
     pub fn delete_items_to_trash(
         self: &Arc<Self>,
         item_ids: Vec<String>,
+        allow_permanent: bool,
         app: Option<AppHandle>,
     ) -> Result<LibraryOverview, String> {
         let mut to_delete: Vec<PathBuf> = Vec::new();
@@ -3765,7 +3778,7 @@ impl LibraryManager {
 
         if !to_delete.is_empty() {
             self.suppress_watcher(1200);
-            delete_files_safe(&to_delete)?;
+            delete_files_safe(&to_delete, allow_permanent)?;
         }
 
         for (rpath, rdir) in touched_dirs {
@@ -3797,7 +3810,7 @@ impl LibraryManager {
         for other_ext in ["jpg", "jpeg", "webp", "bmp"] {
             let old = parent.join(format!("{}.{}", item.name, other_ext));
             if old.is_file() {
-                let _ = delete_files_safe(&[old]);
+                let _ = delete_files_safe(&[old], true);
             }
         }
 
@@ -3860,7 +3873,7 @@ impl LibraryManager {
                 }
             }
             if !to_del.is_empty() {
-                let _ = delete_files_safe(&to_del);
+                let _ = delete_files_safe(&to_del, true);
             }
         }
         let rel_dir = match item.rel_key.rfind('/') {
@@ -4073,18 +4086,40 @@ fn sanitize_fs_name(raw: &str) -> Result<String, String> {
     Ok(trimmed.to_string())
 }
 
-/// On network/NAS SMB shares where Windows Recycle Bin (`trash::delete`) is unsupported,
-/// falls back cleanly if Recycle Bin rejects a UNC path? Wait: NEVER silently `remove_file` without care —
-/// actually on SMB UNC shares, `SHFileOperationW(FOF_ALLOWUNDO)` deletes directly when NAS has `#recycle` enabled,
-/// or fails if `FOF_ALLOWUNDO` is rejected on UNC! Let's try `trash::delete` first and fallback to `fs::remove_*`
-/// ONLY if `path` is a UNC network path (`\\...`, where NAS manages `#recycle` server-side!).
-fn delete_files_safe(paths: &[PathBuf]) -> Result<(), String> {
-    if trash::delete_all(paths).is_ok() {
+/// Marqueur d'erreur reconnu par l'interface : la Corbeille Windows a refusé un chemin
+/// réseau (UNC) et seule une suppression définitive est possible. L'interface demande
+/// alors confirmation puis relance avec `allow_permanent = true`.
+pub const NEED_PERMANENT_DELETE: &str = "TNSTL_NEED_PERMANENT_DELETE";
+
+fn is_unc(p: &Path) -> bool {
+    clean_win_path(p).starts_with(r"\\")
+}
+
+fn need_permanent_err(count: usize) -> String {
+    format!(
+        "{}|{}|La Corbeille Windows n'est pas disponible sur ce dossier réseau.",
+        NEED_PERMANENT_DELETE, count
+    )
+}
+
+/// Envoie des fichiers à la Corbeille Windows. Sur un partage réseau (NAS, chemin UNC) où la
+/// Corbeille est refusée, ne supprime définitivement que si `allow_permanent` est vrai ;
+/// sinon renvoie l'erreur `NEED_PERMANENT_DELETE` sans rien effacer de plus.
+fn delete_files_safe(paths: &[PathBuf], allow_permanent: bool) -> Result<(), String> {
+    let paths: Vec<PathBuf> = paths.iter().filter(|p| p.exists()).cloned().collect();
+    if paths.is_empty() || trash::delete_all(&paths).is_ok() {
         return Ok(());
     }
-    for p in paths {
-        let s = clean_win_path(p);
-        if s.starts_with(r"\\") {
+    let remaining: Vec<&PathBuf> = paths.iter().filter(|p| p.exists()).collect();
+    let unc_count = remaining.iter().filter(|p| is_unc(p)).count();
+    if unc_count > 0 && !allow_permanent {
+        return Err(need_permanent_err(unc_count));
+    }
+    for p in remaining {
+        if !p.exists() {
+            continue;
+        }
+        if is_unc(p) {
             fs::remove_file(p).map_err(|e| format!("Suppression réseau impossible: {}", e))?;
         } else {
             trash::delete(p)
@@ -4094,12 +4129,14 @@ fn delete_files_safe(paths: &[PathBuf]) -> Result<(), String> {
     Ok(())
 }
 
-fn delete_or_remove_dir(path: &Path) -> Result<(), String> {
-    if trash::delete(path).is_ok() {
+fn delete_or_remove_dir(path: &Path, allow_permanent: bool) -> Result<(), String> {
+    if !path.exists() || trash::delete(path).is_ok() {
         return Ok(());
     }
-    let s = clean_win_path(path);
-    if s.starts_with(r"\\") {
+    if is_unc(path) {
+        if !allow_permanent {
+            return Err(need_permanent_err(1));
+        }
         fs::remove_dir_all(path)
             .map_err(|e| format!("Suppression du dossier réseau impossible: {}", e))
     } else {
@@ -4202,4 +4239,54 @@ fn copy_model_tree_recursive(src: &Path, dst: &Path) -> Result<usize, String> {
         }
     }
     Ok(count)
+}
+
+#[cfg(test)]
+mod permanent_delete_tests {
+    use super::*;
+
+    /// Vérifie sur un vrai partage réseau où la Corbeille Windows est refusée (NAS) que rien
+    /// n'est supprimé définitivement sans accord. Le test crée puis efface son propre dossier.
+    /// Lancement : définir `TNSTL_TEST_UNC_DIR=\\NAS\partage\dossier_de_test`, puis
+    /// `cargo test --release permanent_delete -- --ignored`
+    #[test]
+    #[ignore]
+    fn unc_delete_asks_before_permanent() {
+        let Ok(root) = std::env::var("TNSTL_TEST_UNC_DIR") else {
+            eprintln!("TNSTL_TEST_UNC_DIR non défini : test ignoré.");
+            return;
+        };
+        let base = PathBuf::from(root).join("tnstl_s05_test");
+        assert!(is_unc(&base), "TNSTL_TEST_UNC_DIR doit être un chemin réseau (\\\\...)");
+        fs::create_dir_all(&base).unwrap();
+
+        let file = base.join("piece.stl");
+        fs::write(&file, b"solid t\nendsolid t\n").unwrap();
+        match delete_files_safe(&[file.clone()], false) {
+            Ok(()) => {
+                assert!(!file.exists());
+                eprintln!("La Corbeille a accepté ce partage : rien à confirmer.");
+            }
+            Err(err) => {
+                assert!(err.starts_with(NEED_PERMANENT_DELETE), "erreur inattendue: {}", err);
+                assert!(file.exists(), "le fichier a été supprimé sans accord");
+                delete_files_safe(&[file.clone()], true).unwrap();
+                assert!(!file.exists(), "le fichier aurait dû être supprimé après accord");
+            }
+        }
+
+        let dir = base.join("sous_dossier");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("a.stl"), b"x").unwrap();
+        match delete_or_remove_dir(&dir, false) {
+            Ok(()) => assert!(!dir.exists()),
+            Err(err) => {
+                assert!(err.starts_with(NEED_PERMANENT_DELETE), "erreur inattendue: {}", err);
+                assert!(dir.exists(), "le dossier a été supprimé sans accord");
+                delete_or_remove_dir(&dir, true).unwrap();
+                assert!(!dir.exists());
+            }
+        }
+        let _ = fs::remove_dir(&base);
+    }
 }
