@@ -5679,11 +5679,11 @@ function App() {
               </button>
             </div>
             <p style={{ margin: '4px 0 12px', lineHeight: 1.5 }}>
-              La Corbeille Windows n'est pas disponible sur ce dossier réseau.{' '}
+              Ce dossier réseau n'a pas de corbeille (#recycle) et la Corbeille Windows ne
+              fonctionne pas sur le réseau.{' '}
               {permanentDeleteAsk.count > 1
-                ? `Les ${permanentDeleteAsk.count} éléments seront supprimés définitivement`
-                : "L'élément sera supprimé définitivement"}
-              , sauf si la corbeille du NAS (#recycle) est activée sur ce partage.
+                ? `Les ${permanentDeleteAsk.count} éléments seront supprimés définitivement.`
+                : "L'élément sera supprimé définitivement."}
             </p>
             <div className="btn-row" style={{ justifyContent: 'flex-end' }}>
               <button

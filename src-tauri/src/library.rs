@@ -3339,22 +3339,7 @@ impl LibraryManager {
             .filter(|pb| pb.exists())
             .collect();
 
-        if !existing_paths.is_empty() && trash::delete_all(&existing_paths).is_err() {
-            if !allow_permanent {
-                let unc_left = existing_paths
-                    .iter()
-                    .filter(|pb| pb.exists() && is_unc(pb))
-                    .count();
-                if unc_left > 0 {
-                    return Err(need_permanent_err(unc_left));
-                }
-            }
-            for pb in &existing_paths {
-                if pb.exists() {
-                    delete_or_remove_dir(pb, allow_permanent)?;
-                }
-            }
-        }
+        delete_paths_safe(&existing_paths, true, allow_permanent)?;
 
         // Prune deleted directory prefixes from `rs.dirs` and `rs.workspace` in one batch per root!
         let mut by_root: HashMap<String, Vec<String>> = HashMap::new();
@@ -4086,62 +4071,134 @@ fn sanitize_fs_name(raw: &str) -> Result<String, String> {
     Ok(trimmed.to_string())
 }
 
-/// Marqueur d'erreur reconnu par l'interface : la Corbeille Windows a refusé un chemin
-/// réseau (UNC) et seule une suppression définitive est possible. L'interface demande
-/// alors confirmation puis relance avec `allow_permanent = true`.
+/// Marqueur d'erreur reconnu par l'interface : un dossier réseau sans corbeille de NAS
+/// (`#recycle`) ne peut être supprimé que définitivement. L'interface demande alors
+/// confirmation puis relance avec `allow_permanent = true`.
 pub const NEED_PERMANENT_DELETE: &str = "TNSTL_NEED_PERMANENT_DELETE";
-
-fn is_unc(p: &Path) -> bool {
-    clean_win_path(p).starts_with(r"\\")
-}
 
 fn need_permanent_err(count: usize) -> String {
     format!(
-        "{}|{}|La Corbeille Windows n'est pas disponible sur ce dossier réseau.",
+        "{}|{}|Ce dossier réseau n'a pas de corbeille (#recycle).",
         NEED_PERMANENT_DELETE, count
     )
 }
 
-/// Envoie des fichiers à la Corbeille Windows. Sur un partage réseau (NAS, chemin UNC) où la
-/// Corbeille est refusée, ne supprime définitivement que si `allow_permanent` est vrai ;
-/// sinon renvoie l'erreur `NEED_PERMANENT_DELETE` sans rien effacer de plus.
-fn delete_files_safe(paths: &[PathBuf], allow_permanent: bool) -> Result<(), String> {
-    let paths: Vec<PathBuf> = paths.iter().filter(|p| p.exists()).cloned().collect();
-    if paths.is_empty() || trash::delete_all(&paths).is_ok() {
-        return Ok(());
+/// Racine du partage réseau contenant `p` : `\\serveur\partage` pour un chemin UNC,
+/// `Y:\` pour un lecteur réseau. `None` pour un chemin local.
+fn network_share_root(p: &Path) -> Option<PathBuf> {
+    let s = clean_win_path(p).replace('/', "\\");
+    if let Some(rest) = s.strip_prefix(r"\\") {
+        let mut parts = rest.split('\\').filter(|x| !x.is_empty());
+        let server = parts.next()?;
+        let share = parts.next()?;
+        return Some(PathBuf::from(format!(r"\\{}\{}", server, share)));
     }
-    let remaining: Vec<&PathBuf> = paths.iter().filter(|p| p.exists()).collect();
-    let unc_count = remaining.iter().filter(|p| is_unc(p)).count();
-    if unc_count > 0 && !allow_permanent {
-        return Err(need_permanent_err(unc_count));
-    }
-    for p in remaining {
-        if !p.exists() {
-            continue;
+    let b = s.as_bytes();
+    if b.len() >= 2 && b[1] == b':' && b[0].is_ascii_alphabetic() {
+        let root = format!(r"{}:\", &s[..1]);
+        if is_remote_drive(&root) {
+            return Some(PathBuf::from(root));
         }
-        if is_unc(p) {
-            fs::remove_file(p).map_err(|e| format!("Suppression réseau impossible: {}", e))?;
+    }
+    None
+}
+
+#[cfg(windows)]
+fn is_remote_drive(root: &str) -> bool {
+    use windows::core::HSTRING;
+    use windows::Win32::Storage::FileSystem::GetDriveTypeW;
+    const DRIVE_REMOTE: u32 = 4;
+    unsafe { GetDriveTypeW(&HSTRING::from(root)) == DRIVE_REMOTE }
+}
+
+#[cfg(not(windows))]
+fn is_remote_drive(_root: &str) -> bool {
+    false
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum DeleteRoute {
+    /// Disque local : Corbeille Windows.
+    WindowsTrash,
+    /// Partage réseau avec `#recycle` : le NAS garde une copie de ce qu'on supprime.
+    NasRecycle,
+    /// Partage réseau sans `#recycle` : suppression définitive, après accord seulement.
+    Permanent,
+}
+
+/// La Corbeille Windows ne fonctionne pas sur un partage réseau : Windows y supprime
+/// définitivement tout en répondant « succès ». On ne l'utilise donc que pour les disques locaux.
+fn route_existing_paths(paths: &[PathBuf]) -> Vec<(PathBuf, DeleteRoute)> {
+    let mut recycle_cache: HashMap<PathBuf, bool> = HashMap::new();
+    paths
+        .iter()
+        .filter(|p| p.exists())
+        .map(|p| {
+            let route = match network_share_root(p) {
+                None => DeleteRoute::WindowsTrash,
+                Some(root) => {
+                    let has_recycle = *recycle_cache
+                        .entry(root.clone())
+                        .or_insert_with(|| root.join("#recycle").is_dir());
+                    if has_recycle {
+                        DeleteRoute::NasRecycle
+                    } else {
+                        DeleteRoute::Permanent
+                    }
+                }
+            };
+            (p.clone(), route)
+        })
+        .collect()
+}
+
+/// Supprime des fichiers (`dirs = false`) ou des dossiers (`dirs = true`) :
+/// Corbeille Windows en local, suppression directe sur un NAS qui a `#recycle`,
+/// et sur un NAS sans `#recycle` seulement si `allow_permanent` est vrai.
+/// Sans accord, renvoie l'erreur `NEED_PERMANENT_DELETE` avant de toucher à quoi que ce soit.
+fn delete_paths_safe(paths: &[PathBuf], dirs: bool, allow_permanent: bool) -> Result<(), String> {
+    let routed = route_existing_paths(paths);
+    let permanent = routed
+        .iter()
+        .filter(|(_, r)| *r == DeleteRoute::Permanent)
+        .count();
+    if permanent > 0 && !allow_permanent {
+        return Err(need_permanent_err(permanent));
+    }
+
+    let local: Vec<PathBuf> = routed
+        .iter()
+        .filter(|(_, r)| *r == DeleteRoute::WindowsTrash)
+        .map(|(p, _)| p.clone())
+        .collect();
+    if !local.is_empty() && trash::delete_all(&local).is_err() {
+        for p in local.iter().filter(|p| p.exists()) {
+            trash::delete(p).map_err(|e| {
+                if dirs {
+                    format!("Envoi du dossier à la Corbeille Windows impossible: {}", e)
+                } else {
+                    format!("Envoi à la Corbeille Windows impossible: {}", e)
+                }
+            })?;
+        }
+    }
+
+    for (p, _) in routed
+        .iter()
+        .filter(|(p, r)| *r != DeleteRoute::WindowsTrash && p.exists())
+    {
+        if dirs {
+            fs::remove_dir_all(p)
+                .map_err(|e| format!("Suppression du dossier réseau impossible: {}", e))?;
         } else {
-            trash::delete(p)
-                .map_err(|e| format!("Envoi à la Corbeille Windows impossible: {}", e))?;
+            fs::remove_file(p).map_err(|e| format!("Suppression réseau impossible: {}", e))?;
         }
     }
     Ok(())
 }
 
-fn delete_or_remove_dir(path: &Path, allow_permanent: bool) -> Result<(), String> {
-    if !path.exists() || trash::delete(path).is_ok() {
-        return Ok(());
-    }
-    if is_unc(path) {
-        if !allow_permanent {
-            return Err(need_permanent_err(1));
-        }
-        fs::remove_dir_all(path)
-            .map_err(|e| format!("Suppression du dossier réseau impossible: {}", e))
-    } else {
-        Err("Envoi du dossier à la Corbeille Windows impossible.".to_string())
-    }
+fn delete_files_safe(paths: &[PathBuf], allow_permanent: bool) -> Result<(), String> {
+    delete_paths_safe(paths, false, allow_permanent)
 }
 
 fn unique_dest_file(dir: &Path, file_name: &str) -> PathBuf {
@@ -4245,10 +4302,25 @@ fn copy_model_tree_recursive(src: &Path, dst: &Path) -> Result<usize, String> {
 mod permanent_delete_tests {
     use super::*;
 
-    /// Vérifie sur un vrai partage réseau où la Corbeille Windows est refusée (NAS) que rien
-    /// n'est supprimé définitivement sans accord. Le test crée puis efface son propre dossier.
-    /// Lancement : définir `TNSTL_TEST_UNC_DIR=\\NAS\partage\dossier_de_test`, puis
-    /// `cargo test --release permanent_delete -- --ignored`
+    #[test]
+    fn share_root_of_unc_paths() {
+        assert_eq!(
+            network_share_root(Path::new(r"\\NAS-VB\MakerDisk\STL\piece.stl")),
+            Some(PathBuf::from(r"\\NAS-VB\MakerDisk"))
+        );
+        assert_eq!(
+            network_share_root(Path::new(r"\\?\UNC\NAS-VB\MakerDisk\STL")),
+            Some(PathBuf::from(r"\\NAS-VB\MakerDisk"))
+        );
+        assert_eq!(network_share_root(Path::new(r"\\NAS-VB")), None);
+        assert_eq!(network_share_root(Path::new(r"C:\Modeles\piece.stl")), None);
+    }
+
+    /// Vérifie sur un vrai partage réseau que rien n'est supprimé définitivement sans accord :
+    /// avec `#recycle` le NAS garde une copie, sans `#recycle` l'accord est exigé.
+    /// Le test crée puis efface son propre dossier `tnstl_s05_test`.
+    /// Lancement : définir `TNSTL_TEST_UNC_DIR=\\NAS\partage`, puis
+    /// `cargo test --release permanent_delete -- --ignored --nocapture`
     #[test]
     #[ignore]
     fn unc_delete_asks_before_permanent() {
@@ -4257,35 +4329,33 @@ mod permanent_delete_tests {
             return;
         };
         let base = PathBuf::from(root).join("tnstl_s05_test");
-        assert!(is_unc(&base), "TNSTL_TEST_UNC_DIR doit être un chemin réseau (\\\\...)");
+        let share = network_share_root(&base).expect("TNSTL_TEST_UNC_DIR doit être un chemin réseau");
+        let has_recycle = share.join("#recycle").is_dir();
+        eprintln!("Partage {:?} : #recycle {}", share, if has_recycle { "présent" } else { "absent" });
         fs::create_dir_all(&base).unwrap();
 
         let file = base.join("piece.stl");
         fs::write(&file, b"solid t\nendsolid t\n").unwrap();
-        match delete_files_safe(&[file.clone()], false) {
-            Ok(()) => {
-                assert!(!file.exists());
-                eprintln!("La Corbeille a accepté ce partage : rien à confirmer.");
-            }
-            Err(err) => {
-                assert!(err.starts_with(NEED_PERMANENT_DELETE), "erreur inattendue: {}", err);
-                assert!(file.exists(), "le fichier a été supprimé sans accord");
-                delete_files_safe(&[file.clone()], true).unwrap();
-                assert!(!file.exists(), "le fichier aurait dû être supprimé après accord");
-            }
-        }
-
         let dir = base.join("sous_dossier");
         fs::create_dir_all(&dir).unwrap();
         fs::write(dir.join("a.stl"), b"x").unwrap();
-        match delete_or_remove_dir(&dir, false) {
-            Ok(()) => assert!(!dir.exists()),
-            Err(err) => {
-                assert!(err.starts_with(NEED_PERMANENT_DELETE), "erreur inattendue: {}", err);
-                assert!(dir.exists(), "le dossier a été supprimé sans accord");
-                delete_or_remove_dir(&dir, true).unwrap();
-                assert!(!dir.exists());
-            }
+
+        if has_recycle {
+            delete_files_safe(&[file.clone()], false).unwrap();
+            delete_paths_safe(&[dir.clone()], true, false).unwrap();
+            assert!(!file.exists() && !dir.exists());
+            let rec = share.join("#recycle").join("tnstl_s05_test");
+            assert!(rec.join("piece.stl").exists(), "copie absente du #recycle du NAS");
+            eprintln!("Copies présentes dans {:?}", rec);
+        } else {
+            let err = delete_files_safe(&[file.clone()], false).unwrap_err();
+            assert!(err.starts_with(NEED_PERMANENT_DELETE), "erreur inattendue: {}", err);
+            let err = delete_paths_safe(&[dir.clone()], true, false).unwrap_err();
+            assert!(err.starts_with(NEED_PERMANENT_DELETE), "erreur inattendue: {}", err);
+            assert!(file.exists() && dir.exists(), "supprimé sans accord");
+            delete_files_safe(&[file.clone()], true).unwrap();
+            delete_paths_safe(&[dir.clone()], true, true).unwrap();
+            assert!(!file.exists() && !dir.exists());
         }
         let _ = fs::remove_dir(&base);
     }
